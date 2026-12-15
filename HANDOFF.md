@@ -38,7 +38,13 @@ Read this first, then docs/PLAN.md, docs/CONTRACTS.md and docs/DECISIONS.md.
 ## Open problems
 - When the Producer becomes an Agent Framework agent (Phase 4), pass
   `default_options={"store": False}` to the agent too, or Lehmus returns 501 after tool calls.
-- A full real episode (real LLMs + Kokoro) has not been run yet.
+- First real episode (Qwen/Gemma + Kokoro) ran without errors: 21 LLM calls, 2 min 36 s of
+  audio, about 2.5 min wall time. With stub notes the expert mostly says the notes do not
+  cover the question, which is expected until Phase 2.
+- Fact-Checker counts "we don't know" lines as supported (support rate 1.0 with no real
+  claims). Such lines must be `not_factual` and left out of the rate (fix in Phase 4).
+- The expert says "The provided notes..." on air; it should say naturally that this is
+  not known (fix in Phase 3 prompts).
 - GPT OSS 120B and Gemma4 26B MoE return 404 "not found or not ready" on Lehmus. Re-run
   `python scripts/check_lehmus.py` later.
 - `make` is not installed on Windows by default; use the commands below directly.
