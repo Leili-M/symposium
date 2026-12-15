@@ -1,14 +1,16 @@
 # Which Lehmus model id each agent uses.
-# The ids below are the names from the proposal; replace them with the exact ids that
-# `python scripts/check_lehmus.py --list` prints, then re-run the check.
+# Lehmus serves most models under opaque API ids; the readable name is in the comment.
 chat_models:
-  gpt_oss_120b: "gpt-oss-120b"
-  qwen: "Qwen3.8-27B"
-  qwen_flash: "Qwen3.8-27B-Flash"
-  gemma: "Gemma4-31B"
-embedding_model: "embedding-model"
-reranker_model: "reranker"
-whisper_model: "whisper-large-v3"
+  gpt_oss_120b: "azsydsttjnlbfjbgqnwd"        # GPT OSS 120B
+  qwen: "Qwen3.8-27B"                         # Qwen3.8 27B
+  qwen_flash: "Qwen3.8-Flash-Next-NVFP4"      # Qwen3.8 Flash Next (NVFP4)
+  gemma: "jwwqblcgkizlhxjjbkcp"               # Gemma4 31B
+  gemma_moe: "wnofibsjlomanbprgbdp"           # Gemma4 26B MoE
+  qwen_moe: "ctraxdkjuwfrlivzrhgt"            # Qwen3.6 35B A3B
+  muse: "Muse-Glimmer-30B-NVFP4"              # Muse Glimmer 30B (NVFP4)
+embedding_model: "sxnzyzvwqxurdogkfxoe"       # embedding-model
+reranker_model: "pvjblnljiwsqweinzshz"        # reranker
+whisper_model: "whisper-large-v3"             # Whisper Large v3
 
 agents:
   producer: gpt_oss_120b

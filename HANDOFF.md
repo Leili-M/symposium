@@ -32,7 +32,7 @@ Read this first, then docs/PLAN.md, docs/CONTRACTS.md and docs/DECISIONS.md.
 - When Gate 0 passes: start Phase 1 (schemas.py, llm.py, stubs, pipeline, cli, tests).
 
 ## Open problems
-- Exact Lehmus model ids and base URL are unknown until the check runs.
+- Model ids and base URL are set from the course page; the check confirms them.
 - Reranker endpoint path is unknown; the check tries /v1/rerank, /rerank and /v2/rerank.
 
 ## Commands

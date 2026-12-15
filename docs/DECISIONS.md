@@ -10,8 +10,8 @@ Short dated log of design choices and why. Newest at the bottom.
 - **check_lehmus.py uses plain HTTP (httpx)** rather than the agent framework, so it can
   test the Responses API and Chat Completions side by side and show which one each model
   supports for tool calling.
-- **Lehmus model ids** in `configs/models.yaml` are the names from the proposal until the
-  server's own ids are confirmed with `python scripts/check_lehmus.py --list`.
+- **Lehmus model ids** in `configs/models.yaml` come from the course page; most are opaque
+  ids, so the readable name is kept as a comment next to each one.
 - **Generated audio is not committed** (`samples/*.wav` is git-ignored); sample episodes go
   out as release files later.
 
