@@ -77,6 +77,8 @@ def test_real_call_retries_repairs_and_caches(tmp_path, monkeypatch):
     r = llm.json("producer", "plan it", schema=Reply)
     assert r == Reply(topic="black holes", segments=4)
     assert calls[0]["model"] == llm.model_for("producer")
+    assert all(m["role"] == "user" for m in calls[0]["input"])
+    assert "JSON" in calls[0]["instructions"] and calls[0]["store"] is False
     assert "not valid" in calls[2]["input"][-1]["content"]
     assert llm.usage.calls == 2 and llm.usage.tokens_in == 20
 

@@ -71,3 +71,7 @@ and samples/voices.wav plays two distinct voices.
   needs neither the model download nor a GPU. Real runs use Kokoro.
 - **Orchestration is a fixed sequence for now** (`pipeline.Producer`). The Microsoft Agent
   Framework manager agent replaces it in Phase 4 and calls the same `run()` functions.
+- **Lehmus quirks found on the first real calls:** Qwen3.8 27B rejects a `system` role
+  message through the Responses API (HTTP 400), so system text is sent in the
+  `instructions` field; and the server does not store responses (`previous_response_id`
+  gives HTTP 501), so every request sets `store: false`.

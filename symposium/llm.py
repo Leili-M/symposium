@@ -204,11 +204,17 @@ class LLM:
         json_mode: bool = False,
     ) -> str:
         model = self.model_for(agent)
-        messages = []
+        # Lehmus rejects a "system" role message for some models (HTTP 400), so system
+        # text goes in the Responses API "instructions" field. store=False because the
+        # server does not keep responses (previous_response_id returns 501).
+        payload = {
+            "model": model,
+            "input": [{"role": "user", "content": prompt}],
+            "temperature": temperature,
+            "store": False,
+        }
         if system:
-            messages.append({"role": "system", "content": system})
-        messages.append({"role": "user", "content": prompt})
-        payload = {"model": model, "input": messages, "temperature": temperature}
+            payload["instructions"] = system
 
         key = request_key({"api": "responses", **payload})
         hit = self.cache.get(key)
