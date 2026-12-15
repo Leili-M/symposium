@@ -75,3 +75,17 @@ and samples/voices.wav plays two distinct voices.
   message through the Responses API (HTTP 400), so system text is sent in the
   `instructions` field; and the server does not store responses (`previous_response_id`
   gives HTTP 501), so every request sets `store: false`.
+
+## 2026-12-15 (Researcher)
+
+- **Notes are source passages, not model answers.** Each note is a paragraph from
+  Wikipedia or an arXiv abstract, so the Expert and Fact-Checker work from real text.
+- **Notes keep what the search found** (like STORM's information table): the passages the
+  answer cited plus the top 3 by reranker score, if the score is at least 0.1. Keeping
+  only cited passages gave 10 to 19 notes per topic, below Gate 2.
+- **4 perspectives** (a basic-facts writer plus 3 discovered) x 3 turns per topic.
+- **arXiv queries require every content word** (`all:a AND all:b`); a plain `all:` query
+  returned unrelated physics papers for "history of coffee".
+- **Wikipedia needs a User-Agent with contact info** (the repository URL), or it answers 403.
+- **Gate 2 results:** Black holes 36 notes / 11 sources, History of coffee 34 / 13,
+  Large language models 37 / 24; every outline segment cites 3 to 6 notes.

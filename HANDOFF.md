@@ -1,25 +1,29 @@
 # Handoff
-Updated: 2026-12-15 16:30 (Europe/Helsinki)
-Active phase: 2 Researcher
-Last gate passed: Phase 1 (offline episode with all 8 files and MP3; real calls work)
+Updated: 2026-12-15 23:15 (Europe/Helsinki)
+Active phase: 3 Dialogue agents
+Last gate passed: Phase 2 (25+ sourced notes and a cited outline for 3 topics)
 Schema version: 1
 
 Read this first, then docs/PLAN.md, docs/CONTRACTS.md and docs/DECISIONS.md.
 
-## Phase 1 steps
-- [x] schemas.py with all eight models and schema_version = 1; docs/CONTRACTS.md matches it
-- [x] llm.py with Lehmus client, cache, retries, JSON validation, --fake-llm
-- [x] One stub per agent that writes a valid, fake output file
-- [x] pipeline.py with the Producer calling the stubs in order, including one fake
-      Fact-Checker rejection and retry
-- [x] cli.py: `symposium make "topic" [--fake-llm] [--system D]`, `symposium status <run_dir>`,
-      `symposium llm-test`
-- [x] tests/test_schemas.py, tests/test_llm.py and tests/test_skeleton.py; `make check` runs
-      the tests and an offline episode
-- [x] Gate 1 confirmed on the laptop (Windows): tests green, fake episode with MP3,
-      `symposium llm-test` answers through Lehmus
+## Phase 3 steps
+- [ ] tools/notes.py: embedding index over notes plus reranker search
+- [ ] Host agent: opening, questions, transitions, recap per segment
+- [ ] Expert agent: answers only from notes, records note ids, says naturally when
+      something is not known (not "the provided notes...")
+- [ ] Writer agent: merges into script.jsonl, adds styles and pauses, hits the target
+      length (about 150 words per minute)
+- [ ] Tests that every expert line with a fact has note ids
 
 ## Done this session
+- Phase 2 Researcher (symposium/agents/researcher.py, symposium/tools/search.py): perspective
+  discovery from related Wikipedia articles, concurrent question-answer rounds per
+  perspective with Wikipedia + arXiv search and the Lehmus reranker, notes = real source
+  passages, outline with 4 to 6 notes per segment. `symposium research "topic" ...` checks
+  Gate 2. Gate 2 passed on the laptop: Black holes 36 notes / 11 sources, History of coffee
+  34 / 13, Large language models 37 / 24; about 1 minute per new topic.
+- Uncited passages are kept as notes only with reranker score >= 0.1 (a few weak notes
+  showed up otherwise).
 - Gate 1 passed on the laptop: 26 tests, fake episode with MP3, and `symposium llm-test`
   answered with Qwen3.8 27B, Gemma4 31B and Muse Glimmer 30B.
 - Phase 0 finished (see docs/DECISIONS.md for the Lehmus table and voices).

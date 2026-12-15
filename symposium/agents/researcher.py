@@ -24,6 +24,7 @@ from symposium.tools.search import OfflineSearch, Page, Passage, SearchBackend, 
 
 PASSAGES_PER_TURN = 5
 KEEP_PER_TURN = 3  # top reranked passages kept as notes even if the answer did not cite them
+MIN_KEEP_SCORE = 0.1  # ...but only if the reranker finds them relevant to the question
 PREFILTER = 40
 
 
@@ -131,13 +132,13 @@ def gather(queries: list[str], search: SearchBackend, use_arxiv: bool) -> list[P
     return unique
 
 
-def best_passages(question: str, cands: list[Passage], llm: LLM, k: int) -> list[Passage]:
+def best_passages(question: str, cands: list[Passage], llm: LLM, k: int) -> list[tuple[float, Passage]]:
+    """The k most relevant passages with their reranker scores, best first."""
     if not cands:
         return []
     pre = sorted(cands, key=lambda c: overlap_score(question, c.text), reverse=True)[:PREFILTER]
     scores = llm.rerank(question, [c.text for c in pre])
-    ranked = [c for _, c in sorted(zip(scores, pre, strict=True), key=lambda x: x[0], reverse=True)]
-    return ranked[:k]
+    return sorted(zip(scores, pre, strict=True), key=lambda x: x[0], reverse=True)[:k]
 
 
 def converse(
@@ -171,7 +172,8 @@ def converse(
             schema=Queries,
             fake={"queries": [f"{topic} {persp.focus}"]},
         ).queries
-        top = best_passages(q, gather(queries, search, use_arxiv), llm, PASSAGES_PER_TURN)
+        scored = best_passages(q, gather(queries, search, use_arxiv), llm, PASSAGES_PER_TURN)
+        top = [p for _, p in scored]
         if not top:
             history.append((q, "No sources found."))
             continue
@@ -188,7 +190,8 @@ def converse(
         # Like STORM's information table, the notes keep what the search found, not only
         # what one short answer cited: the cited passages plus the best few by reranker.
         cited = [i for i in dict.fromkeys(ans.used) if 0 <= i < len(top)]
-        keep = list(dict.fromkeys(cited + list(range(min(KEEP_PER_TURN, len(top))))))
+        extra = [i for i in range(min(KEEP_PER_TURN, len(top))) if scored[i][0] >= MIN_KEEP_SCORE]
+        keep = list(dict.fromkeys(cited + extra))
         used_all += [(q, top[i]) for i in keep]
         history.append((q, ans.answer))
     return used_all

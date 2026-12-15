@@ -199,11 +199,11 @@ Each phase lists its steps as tasks to tick, then its gate. Tick steps here or i
 
 ### Phase 2: Researcher (Dec 16)
 
-- [ ] `tools/search.py`: Wikipedia search and page sections, arXiv search; cached
-- [ ] Perspective discovery (3 to 5 perspectives from related articles)
-- [ ] Question-answer rounds per perspective, run concurrently, writing `notes.jsonl`
-- [ ] Outline generation writing `outline.json` with note ids per segment
-- [ ] `tests/test_researcher.py` on a cached topic
+- [x] `tools/search.py`: Wikipedia search and page sections, arXiv search; cached
+- [x] Perspective discovery (3 to 5 perspectives from related articles)
+- [x] Question-answer rounds per perspective, run concurrently, writing `notes.jsonl`
+- [x] Outline generation writing `outline.json` with note ids per segment
+- [x] `tests/test_researcher.py` on a cached topic
 
 **Gate 2:** for 3 test topics, at least 25 notes each with valid source URLs, and an outline whose every segment cites at least 2 notes.
 
