@@ -9,6 +9,8 @@ research:
   perspectives: 4            # including the basic-facts perspective
   turns_per_perspective: 3
   use_arxiv: true            # also search arXiv abstracts
+dialogue:
+  questions_per_segment: 3
 factcheck:
   max_rounds: 2
 voices:
@@ -18,4 +20,4 @@ voices:
   sample_rate: 24000
 audio:
   target_lufs: -16
-  words_per_minute: 150
+  words_per_minute: 135     # measured with Kokoro plus pauses (Phase 2 runs)

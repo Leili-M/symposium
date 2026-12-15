@@ -1,0 +1,102 @@
+"""Host, Expert and Writer (Phase 3), offline with canned answers."""
+
+import pytest
+
+from symposium.agents import writer
+from symposium.agents.expert import META_TALK
+from symposium.config import Config
+from symposium.llm import LLM
+from symposium.pipeline import run_partial
+from symposium.schemas import DialogueTurn, Note, ScriptLine, read_jsonl
+from symposium.tools.notes import NoteIndex
+
+
+@pytest.fixture(scope="module")
+def run_dir(tmp_path_factory):
+    return run_partial(
+        "Black holes", until="write", fake_llm=True, runs_dir=tmp_path_factory.mktemp("r"), log=lambda m: None
+    )
+
+
+def test_dialogue_alternates_and_closes_with_host(run_dir):
+    turns = read_jsonl(run_dir / "dialogue_raw.jsonl", DialogueTurn)
+    body = turns[:-1]
+    assert all(a.speaker != b.speaker for a, b in zip(body, body[1:], strict=False))
+    assert turns[0].speaker == "host" and turns[-1].speaker == "host"
+    assert len({t.seg_id for t in turns}) == 4
+
+
+def test_every_expert_line_has_sources(run_dir):
+    lines = read_jsonl(run_dir / "script.jsonl", ScriptLine)
+    notes = {n.note_id for n in read_jsonl(run_dir / "notes.jsonl", Note)}
+    expert = [x for x in lines if x.speaker == "expert"]
+    assert expert and all(x.note_ids and set(x.note_ids) <= notes for x in expert)
+    assert all(not x.note_ids for x in lines if x.speaker == "host")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["The provided notes do not cover that.", "According to the passages, yes.", "As note n012 says"],
+)
+def test_meta_talk_is_detected(text):
+    assert META_TALK.search(text)
+
+
+def test_meta_talk_allows_normal_speech():
+    assert not META_TALK.search("Honestly, nobody knows that yet. But here is what we do know.")
+
+
+def test_fix_lines_restores_and_filters_ids():
+    turns = [
+        DialogueTurn(seg_id="s1", turn=1, speaker="host", text="How do black holes form?"),
+        DialogueTurn(
+            seg_id="s1",
+            turn=2,
+            speaker="expert",
+            text="Massive stars collapse at the end of their lives.",
+            note_ids=["n001"],
+        ),
+    ]
+    lines = [
+        writer.WLine(speaker="host", text="How do they form?", note_ids=["n001"]),
+        writer.WLine(
+            speaker="expert", text="When massive stars collapse at the end of their lives.", note_ids=[]
+        ),
+        writer.WLine(speaker="expert", text="Also a made-up claim.", note_ids=["n999"]),
+    ]
+    out = writer.fix_lines(lines, turns)
+    assert out[0].note_ids == []
+    assert out[1].note_ids == ["n001"]
+    assert out[2].note_ids == []
+
+
+def test_note_index_finds_relevant_note():
+    llm = LLM(Config.load(fake_llm=True))
+    notes = [
+        Note(
+            note_id=f"n00{i}",
+            perspective="p",
+            question="q",
+            text=t,
+            source_url="https://x",
+            source_title="x",
+            retrieved_at="2026-12-15T00:00:00Z",
+        )
+        for i, t in enumerate(
+            [
+                "Coffee was first brewed in Yemen.",
+                "Black holes form when stars collapse.",
+                "Tea is popular in China.",
+            ],
+            1,
+        )
+    ]
+    assert NoteIndex(notes, llm).search("how do black holes form", k=1)[0].note_id == "n002"
+
+
+def test_length_pass_runs_when_script_is_off_target(run_dir):
+    # The canned script is far below 8 minutes, so the writer runs its length pass.
+    from symposium.schemas import Manifest, read_json
+
+    m = read_json(run_dir / "manifest.json", Manifest)
+    assert "1 length pass" in m.step("write").message

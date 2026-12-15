@@ -10,7 +10,7 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-from symposium.agents import expert, factchecker, host, producer, researcher, voice, writer
+from symposium.agents import factchecker, host, producer, researcher, voice, writer
 from symposium.agents.base import path
 from symposium.config import ROOT, Config
 from symposium.llm import LLM
@@ -92,25 +92,34 @@ def new_manifest(run_dir: Path, topic: str, system: str, cfg: Config) -> Manifes
     )
 
 
-def research_only(
+def run_partial(
     topic: str,
     *,
+    until: str = "research",
     fake_llm: bool = False,
     runs_dir: Path | None = None,
     log: Callable[[str], None] = print,
 ) -> Path:
-    """Brief and research steps only (for checking the Researcher on its own)."""
+    """Run the first steps only: until="research" (brief + research) or
+    until="write" (also dialogue and script). Used to check one agent at a time."""
     cfg = Config.load(fake_llm=fake_llm)
     llm = LLM(cfg)
     run_dir = new_run_dir(topic, "D", runs_dir or RUNS_DIR)
     manifest = new_manifest(run_dir, topic, "D", cfg)
     p = Producer(run_dir, cfg, llm, manifest, log)
-    log(f"Research {run_dir.name} ({'fake LLM' if cfg.fake_llm else 'Lehmus'})")
+    log(f"{run_dir.name} ({'fake LLM' if cfg.fake_llm else 'Lehmus'})")
     p.step("brief", producer.run, topic=topic, episode_id=run_dir.name)
     p.step("research", researcher.run)
+    if until == "write":
+        p.step("dialogue", host.run)
+        p.step("write", writer.run)
     manifest.status = "ok"
     p.save()
     return run_dir
+
+
+def research_only(topic: str, **kw) -> Path:
+    return run_partial(topic, until="research", **kw)
 
 
 def make_episode(
@@ -133,8 +142,7 @@ def make_episode(
     try:
         p.step("brief", producer.run, topic=topic, episode_id=run_dir.name)
         p.step("research", researcher.run)
-        p.step("host", host.run)
-        p.step("expert", expert.run)
+        p.step("dialogue", host.run)
         p.step("write", writer.run)
         p.review_loop()
         p.step("voice", voice.run)

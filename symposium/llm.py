@@ -109,6 +109,20 @@ def overlap_score(query: str, doc: str) -> float:
     return len(q & d) / len(q)
 
 
+def hashed_vector(text: str, dim: int = 256) -> list[float]:
+    """Offline stand-in for an embedding: normalised bag of hashed words."""
+    import hashlib
+
+    vec = [0.0] * dim
+    for w in _WORD.findall(text.lower()):
+        if w in _STOP:
+            continue
+        h = int(hashlib.md5(w.encode()).hexdigest(), 16)
+        vec[h % dim] += 1.0
+    norm = sum(x * x for x in vec) ** 0.5 or 1.0
+    return [x / norm for x in vec]
+
+
 class LLM:
     def __init__(
         self,
@@ -204,6 +218,29 @@ class LLM:
                     "Return corrected JSON only."
                 )
         raise LLMError(f"{agent}: no valid JSON after {repair_rounds + 1} tries: {last_error}")
+
+    def embed(self, texts: list[str], batch: int = 32) -> list[list[float]]:
+        """Embedding vectors from the Lehmus embedding model (hashed word vectors in fake
+        mode). Each text is cached on its own, so re-indexing the same notes is free."""
+        if self.fake:
+            return [hashed_vector(t) for t in texts]
+        model = self.cfg.models.embedding_model
+        out: list[list[float] | None] = [None] * len(texts)
+        missing = []
+        for i, text in enumerate(texts):
+            hit = self.cache.get(request_key({"api": "embeddings", "model": model, "input": text}))
+            if hit is not None:
+                out[i] = hit
+            else:
+                missing.append(i)
+        for start in range(0, len(missing), batch):
+            idx = missing[start : start + batch]
+            data = self._post("/embeddings", {"model": model, "input": [texts[i] for i in idx]})
+            items = sorted(data["data"], key=lambda d: d.get("index", 0))
+            for i, item in zip(idx, items, strict=True):
+                out[i] = item["embedding"]
+                self.cache.set(request_key({"api": "embeddings", "model": model, "input": texts[i]}), out[i])
+        return [v for v in out if v is not None]
 
     def rerank(self, query: str, documents: list[str]) -> list[float]:
         """Relevance score per document (higher is better).

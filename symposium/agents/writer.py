@@ -1,30 +1,76 @@
-"""Writer: merges host and expert turns into the final script, and revises flagged lines
-after a fact-check. (Phase 1 stub: rule-based merge; revisions go through the LLM.)"""
+"""Writer: turns the raw dialogue into the final spoken script, and revises lines the
+Fact-Checker flags.
+
+Script mode, one LLM call per segment: smooth the wording into natural speech, split long
+answers, add short reactions, pick a style per line, and keep every factual expert line
+tied to its note ids. Facts may come only from the expert's raw turns. If the episode
+ends up outside the target length, one more pass per segment lengthens or shortens it.
+"""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from symposium.agents.base import Meter, path
+from symposium.agents.expert import META_TALK
 from symposium.config import Config
-from symposium.llm import LLM
+from symposium.llm import LLM, overlap_score
 from symposium.schemas import (
+    STYLES,
+    Brief,
     DialogueTurn,
     FactCheck,
     Note,
     ScriptLine,
+    Speaker,
     StepResult,
+    Style,
     read_json,
     read_jsonl,
     write_jsonl,
 )
 
+PAUSE_MS = {
+    "neutral": 300,
+    "curious": 250,
+    "excited": 250,
+    "surprised": 400,
+    "thoughtful": 500,
+    "laughing": 350,
+    "serious": 450,
+}
+SEGMENT_PAUSE_MS = 900
+TOLERANCE = 0.15  # aim inside ±15% so the ±20% gate has room
+
+SYSTEM = (
+    "You are the script writer of a two-person podcast (HOST and EXPERT). You turn a raw "
+    "conversation into natural, lively spoken dialogue: contractions, short sentences, the "
+    "odd 'right?' or 'wow', no lists or markdown, no stage directions. You never add facts "
+    "that are not in the expert's raw turns, and every line that states a fact keeps the "
+    "note ids of the raw turn it came from. Nobody on air mentions notes, sources or ids."
+)
+
+
+class WLine(BaseModel):
+    speaker: Speaker
+    text: str
+    style: Style = "neutral"
+    note_ids: list[str] = Field(default_factory=list)
+
+
+class WSegment(BaseModel):
+    lines: list[WLine] = Field(min_length=1)
+
 
 class Revision(BaseModel):
     text: str
     note_ids: list[str]
+
+
+def words(lines) -> int:
+    return sum(len(x.text.split()) for x in lines)
 
 
 def guess_style(turn: DialogueTurn) -> str:
@@ -33,21 +79,105 @@ def guess_style(turn: DialogueTurn) -> str:
     return "thoughtful" if turn.note_ids else "neutral"
 
 
-def merge(turns: list[DialogueTurn]) -> list[ScriptLine]:
-    lines = []
-    for i, t in enumerate(turns, 1):
-        lines.append(
-            ScriptLine(
-                line_id=f"L{i:03d}",
-                seg_id=t.seg_id,
-                speaker=t.speaker,
-                text=t.text,
-                style=guess_style(t),
-                pause_after_ms=600 if i < len(turns) and turns[i].seg_id != t.seg_id else 300,
-                note_ids=t.note_ids,
-            )
+def as_wlines(turns: list[DialogueTurn]) -> list[dict]:
+    return [
+        {"speaker": t.speaker, "text": t.text, "style": guess_style(t), "note_ids": t.note_ids} for t in turns
+    ]
+
+
+def write_segment(
+    turns: list[DialogueTurn], brief: Brief, target_words: int, llm: LLM, current: list[WLine] | None = None
+) -> list[WLine]:
+    raw = "\n".join(
+        f"{t.speaker.upper()}{(' ' + str(t.note_ids)) if t.note_ids else ''}: {t.text}" for t in turns
+    )
+    if current is None:
+        task = (
+            f"Rewrite this raw conversation as the final script for one segment, about {target_words} "
+            "words in total. Keep the order of ideas."
         )
+        fake = {"lines": as_wlines(turns)}
+    else:
+        now = words(current)
+        draft = "\n".join(f"{x.speaker.upper()} {x.note_ids}: {x.text}" for x in current)
+        change = "Lengthen" if now < target_words else "Shorten"
+        task = (
+            f"{change} this segment script from {now} to about {target_words} words. When lengthening, "
+            "let the expert unpack the raw turns with more explanation and examples, and add host "
+            "reactions or follow-ups; never add facts that are not in the raw turns.\n"
+            f"Current script:\n{draft}"
+        )
+        fake = {"lines": [x.model_dump() for x in current]}
+    prompt = (
+        f"Topic: {brief.topic} ({brief.audience} audience, {brief.style} style).\n"
+        f"Raw conversation (expert turns show their note ids):\n{raw}\n\n{task}\n"
+        f"Styles: {', '.join(STYLES)}. Give each expert line that states a fact the note ids it "
+        "relies on.\n"
+        'JSON shape: {"lines": [{"speaker": "host"|"expert", "text": str, "style": str, "note_ids": [str]}]}'
+    )
+    seg = llm.json("writer", prompt, schema=WSegment, system=SYSTEM, temperature=0.5, fake=fake)
+    return fix_lines(seg.lines, turns)
+
+
+def fix_lines(lines: list[WLine], turns: list[DialogueTurn]) -> list[WLine]:
+    """Keep only note ids that the segment's raw turns used, and give an expert line that
+    lost its ids the ids of the raw expert turn it is closest to."""
+    expert_turns = [t for t in turns if t.speaker == "expert"]
+    allowed = {i for t in expert_turns for i in t.note_ids}
+    out = []
+    for line in lines:
+        text = line.text.strip()
+        if not text or META_TALK.search(text) and line.speaker == "host":
+            continue
+        line.text = text
+        line.note_ids = [i for i in dict.fromkeys(line.note_ids) if i in allowed]
+        if line.speaker == "expert" and not line.note_ids and expert_turns:
+            best = max(expert_turns, key=lambda t: overlap_score(text, t.text))
+            if overlap_score(text, best.text) >= 0.3:
+                line.note_ids = list(best.note_ids)
+        if line.speaker == "host":
+            line.note_ids = []
+        out.append(line)
+    return out
+
+
+def to_script(segments: list[tuple[str, list[WLine]]]) -> list[ScriptLine]:
+    lines: list[ScriptLine] = []
+    for s_i, (seg_id, seg_lines) in enumerate(segments):
+        for l_i, w in enumerate(seg_lines):
+            last_in_seg = l_i == len(seg_lines) - 1 and s_i < len(segments) - 1
+            lines.append(
+                ScriptLine(
+                    line_id=f"L{len(lines) + 1:03d}",
+                    seg_id=seg_id,
+                    speaker=w.speaker,
+                    text=w.text,
+                    style=w.style,
+                    pause_after_ms=SEGMENT_PAUSE_MS if last_in_seg else PAUSE_MS.get(w.style, 300),
+                    note_ids=w.note_ids,
+                )
+            )
     return lines
+
+
+def write_script(
+    brief: Brief, turns: list[DialogueTurn], cfg: Config, llm: LLM
+) -> tuple[list[ScriptLine], str]:
+    target = int(brief.target_minutes * cfg.audio.words_per_minute)
+    seg_ids = list(dict.fromkeys(t.seg_id for t in turns))
+    by_seg = {s: [t for t in turns if t.seg_id == s] for s in seg_ids}
+    per_seg = max(60, target // max(len(seg_ids), 1))
+    segs = [(s, write_segment(by_seg[s], brief, per_seg, llm)) for s in seg_ids]
+
+    total = sum(words(x) for _, x in segs)
+    passes = 0
+    if abs(total - target) > TOLERANCE * target:
+        passes = 1
+        segs = [(s, write_segment(by_seg[s], brief, per_seg, llm, current=x)) for s, x in segs]
+        total = sum(words(x) for _, x in segs)
+    minutes = total / cfg.audio.words_per_minute
+    msg = f"{total} words (~{minutes:.1f} min, target {brief.target_minutes:g}), {passes} length pass(es)"
+    return to_script(segs), msg
 
 
 def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], llm: LLM) -> list[ScriptLine]:
@@ -62,14 +192,17 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
             "text": best.text if best else line.text,
             "note_ids": [best.note_id] if best else line.note_ids,
         }
-        notes_text = "\n".join(f"{n.note_id}: {n.text}" for n in notes.values())
+        relevant = [notes[i] for i in line.note_ids if i in notes] + ([best] if best else [])
+        uniq = {n.note_id: n for n in relevant}
+        notes_text = "\n".join(f"{n.note_id}: {n.text}" for n in uniq.values()) or "(none)"
         prompt = (
-            f"Rewrite this podcast line so that every fact is supported by the notes. "
-            f"Keep the speaker's tone and length.\nLine: {line.text}\n"
+            "Rewrite this podcast line so that every fact is supported by the notes, or drop the "
+            "unsupported part. Keep the speaker's tone and about the same length.\n"
+            f"Line ({line.speaker}): {line.text}\n"
             f"Fact-checker: {req.instruction}\nNotes:\n{notes_text}\n"
             'JSON shape: {"text": str, "note_ids": [str]}'
         )
-        rev = llm.json("writer", prompt, schema=Revision, fake=fake)
+        rev = llm.json("writer", prompt, schema=Revision, system=SYSTEM, fake=fake)
         line.text = rev.text
         line.note_ids = [i for i in rev.note_ids if i in notes]
     return lines
@@ -87,6 +220,8 @@ def run(run_dir: Path, cfg: Config, llm: LLM) -> StepResult:
             lines = revise(read_jsonl(script_path, ScriptLine), check, notes, llm)
             out = write_jsonl(script_path, lines)
             return meter.result([out], run_dir, message=f"revised {len(check.revision_requests)} line(s)")
-    lines = merge(read_jsonl(path(run_dir, "dialogue"), DialogueTurn))
+    brief = read_json(path(run_dir, "brief"), Brief)
+    turns = read_jsonl(path(run_dir, "dialogue"), DialogueTurn)
+    lines, msg = write_script(brief, turns, cfg, llm)
     out = write_jsonl(script_path, lines)
-    return meter.result([out], run_dir)
+    return meter.result([out], run_dir, message=msg)

@@ -59,6 +59,37 @@ def research(
 
 
 @app.command()
+def script(
+    topics: list[str] = typer.Argument(..., help="One or more topics"),
+    fake_llm: bool = typer.Option(False, "--fake-llm", help="Offline run with canned answers"),
+    runs_dir: Path = typer.Option(None, "--runs-dir", help="Where run folders go (default: runs/)"),
+) -> None:
+    """Research, dialogue and script only (no fact-check, no audio); checks Gate 3."""
+    from symposium.config import Config
+    from symposium.pipeline import run_partial
+    from symposium.schemas import Brief, ScriptLine, read_json, read_jsonl
+
+    wpm = Config.load().audio.words_per_minute
+    all_ok = True
+    for topic in topics:
+        run_dir = run_partial(topic, until="write", fake_llm=fake_llm, runs_dir=runs_dir)
+        brief = read_json(run_dir / "brief.json", Brief)
+        lines = read_jsonl(run_dir / "script.jsonl", ScriptLine)
+        n_words = sum(len(x.text.split()) for x in lines)
+        target = brief.target_minutes * wpm
+        ratio = n_words / target
+        no_ids = [x.line_id for x in lines if x.speaker == "expert" and not x.note_ids]
+        ok = 0.8 <= ratio <= 1.2
+        all_ok &= ok
+        typer.echo(
+            f"{'PASS' if ok else 'FAIL'}  {topic}: {len(lines)} lines, {n_words} words "
+            f"({ratio:.0%} of {target:.0f}), expert lines without sources: {no_ids or 'none'}  -> {run_dir}"
+        )
+    if not all_ok:
+        raise typer.Exit(code=1)
+
+
+@app.command()
 def status(run_dir: Path = typer.Argument(..., help="A folder under runs/")) -> None:
     """Show the status of every step of a run."""
     from symposium.pipeline import status as read_status

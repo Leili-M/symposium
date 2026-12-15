@@ -1,5 +1,5 @@
 # Handoff
-Updated: 2026-12-15 23:15 (Europe/Helsinki)
+Updated: 2026-12-16 01:30 (Europe/Helsinki)
 Active phase: 3 Dialogue agents
 Last gate passed: Phase 2 (25+ sourced notes and a cited outline for 3 topics)
 Schema version: 1
@@ -7,13 +7,13 @@ Schema version: 1
 Read this first, then docs/PLAN.md, docs/CONTRACTS.md and docs/DECISIONS.md.
 
 ## Phase 3 steps
-- [ ] tools/notes.py: embedding index over notes plus reranker search
-- [ ] Host agent: opening, questions, transitions, recap per segment
-- [ ] Expert agent: answers only from notes, records note ids, says naturally when
-      something is not known (not "the provided notes...")
-- [ ] Writer agent: merges into script.jsonl, adds styles and pauses, hits the target
-      length (about 150 words per minute)
-- [ ] Tests that every expert line with a fact has note ids
+- [x] tools/notes.py: embedding index over notes plus reranker search
+- [x] Host agent: opening, questions, transitions, recap; turn by turn with the Expert
+- [x] Expert agent: answers only from notes, records note ids, says naturally when
+      something is not known (no "the provided notes...")
+- [x] Writer agent: script.jsonl with styles and pauses, target length at 135 wpm
+- [x] Tests that every expert line with a fact has note ids (tests/test_dialogue.py)
+- [ ] Gate 3 on the laptop: `symposium script "Black holes" "History of coffee" "Large language models"`
 
 ## Done this session
 - Phase 2 Researcher (symposium/agents/researcher.py, symposium/tools/search.py): perspective

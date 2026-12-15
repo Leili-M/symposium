@@ -26,6 +26,10 @@ class ResearchCfg(BaseModel):
     use_arxiv: bool = True
 
 
+class DialogueCfg(BaseModel):
+    questions_per_segment: int = 3
+
+
 class FactcheckCfg(BaseModel):
     max_rounds: int = 2
 
@@ -39,7 +43,7 @@ class VoicesCfg(BaseModel):
 
 class AudioCfg(BaseModel):
     target_lufs: float = -16
-    words_per_minute: int = 150
+    words_per_minute: int = 135
 
 
 class ModelsCfg(BaseModel):
@@ -60,6 +64,7 @@ class ModelsCfg(BaseModel):
 class Config(BaseModel):
     episode: EpisodeCfg = Field(default_factory=EpisodeCfg)
     research: ResearchCfg = Field(default_factory=ResearchCfg)
+    dialogue: DialogueCfg = Field(default_factory=DialogueCfg)
     factcheck: FactcheckCfg = Field(default_factory=FactcheckCfg)
     voices: VoicesCfg = Field(default_factory=VoicesCfg)
     audio: AudioCfg = Field(default_factory=AudioCfg)

@@ -16,7 +16,7 @@ a broken handoff fails at the boundary instead of somewhere downstream.
 | `brief.json` | `Brief` | Producer | all | Topic, audience, length, style, segment count |
 | `notes.jsonl` | `Note` per line | Researcher | Expert, Fact-Checker, Writer | One sourced snippet per line |
 | `outline.json` | `Outline` | Researcher | Host, Expert, Writer | Ordered segments with goals and note ids |
-| `dialogue_raw.jsonl` | `DialogueTurn` per line | Host, then Expert | Writer | Unpolished turns per segment |
+| `dialogue_raw.jsonl` | `DialogueTurn` per line | Host and Expert (one dialogue step, turn by turn) | Writer | Unpolished turns per segment |
 | `script.jsonl` | `ScriptLine` per line | Writer | Fact-Checker, Voice, Animator | Final lines with speaker, style, sources |
 | `factcheck.json` | `FactCheck` | Fact-Checker | Producer, Writer | Verdict per claim and revision requests (latest round) |
 | `audio/timings.json` | `Timings` | Voice | Animator, eval | Start and end time of every line |
@@ -71,7 +71,7 @@ Audio files: `audio/lines/<line_id>.wav` (one per line) and `audio/episode.mp3`
 | Field | Type | Notes |
 |---|---|---|
 | `seg_id` | str | |
-| `turn` | int | From 1 within a segment; host turns are odd, expert answers follow |
+| `turn` | int | From 1 within a segment, in speaking order (host asks, expert answers; the last segment ends with the host's closing line) |
 | `speaker` | `host` \| `expert` | |
 | `text` | str | |
 | `note_ids` | list[str] | Notes the turn relies on (expert) |
@@ -119,7 +119,7 @@ Audio files: `audio/lines/<line_id>.wav` (one per line) and `audio/episode.mp3`
 | `steps[]` | StepRecord | `name`, `status`, `started_at`, `finished_at`, `outputs`, `llm_calls`, `tokens_in`, `tokens_out`, `message` |
 | `llm_calls`, `tokens_in`, `tokens_out` | int | Totals over the steps |
 
-Step names in order: `brief`, `research`, `host`, `expert`, `write`, then
+Step names in order: `brief`, `research`, `dialogue`, `write`, then
 `factcheck_1`, `revise_1`, `factcheck_2`, ... while the check fails (at most
 `factcheck.max_rounds` revisions), then `voice`.
 

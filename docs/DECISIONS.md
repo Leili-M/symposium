@@ -89,3 +89,20 @@ and samples/voices.wav plays two distinct voices.
 - **Wikipedia needs a User-Agent with contact info** (the repository URL), or it answers 403.
 - **Gate 2 results:** Black holes 36 notes / 11 sources, History of coffee 34 / 13,
   Large language models 37 / 24; every outline segment cites 3 to 6 notes.
+
+## 2026-12-16 (dialogue)
+
+- **Host and Expert talk turn by turn** in one `dialogue` step (`agents/host.py` drives it and
+  calls `agents/expert.answer`). Writing all questions first made the host unable to react.
+  They remain separate agents with separate instructions and context.
+- **The Expert searches all notes** (embeddings, then the reranker, with the segment's
+  outline notes always in the pool), not only the segment's notes.
+- **No meta talk on air:** expert answers that mention notes, passages or sources are
+  re-asked once; the Writer is told the same.
+- **Words per minute = 135**, measured on the Phase 2 episodes (speech plus pauses ran at
+  118 to 149 wpm, 134 overall). An 8-minute episode is about 1,080 words.
+- **Length control:** the Writer aims for target / segments words per segment and runs one
+  lengthen or shorten pass if the total is more than 15% off.
+- **Expert lines keep their sources:** if the Writer drops the ids of a factual expert line,
+  the ids of the closest raw expert turn are put back; ids not used in the segment's raw
+  turns are removed.

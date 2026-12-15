@@ -35,8 +35,7 @@ def test_review_loop_rejects_then_passes(run_dir):
     assert names == [
         "brief",
         "research",
-        "host",
-        "expert",
+        "dialogue",
         "write",
         "factcheck_1",
         "revise_1",
