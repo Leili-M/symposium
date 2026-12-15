@@ -6,7 +6,7 @@
 # outputs
 runs/
 .cache/
-samples/*.wav
+samples/**/*.wav
 samples/*.mp3
 
 # python

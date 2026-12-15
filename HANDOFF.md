@@ -1,7 +1,7 @@
 # Handoff
-Updated: 2026-12-15 17:00 (Europe/Helsinki)
-Active phase: 1 Contracts and walking skeleton (waiting for the laptop run)
-Last gate passed: Phase 0 (Lehmus check recorded, two voices picked)
+Updated: 2026-12-15 16:30 (Europe/Helsinki)
+Active phase: 2 Researcher
+Last gate passed: Phase 1 (offline episode with all 8 files and MP3; real calls work)
 Schema version: 1
 
 Read this first, then docs/PLAN.md, docs/CONTRACTS.md and docs/DECISIONS.md.
@@ -16,10 +16,12 @@ Read this first, then docs/PLAN.md, docs/CONTRACTS.md and docs/DECISIONS.md.
       `symposium llm-test`
 - [x] tests/test_schemas.py, tests/test_llm.py and tests/test_skeleton.py; `make check` runs
       the tests and an offline episode
-- [ ] Gate 1 confirmed on the laptop (Windows): tests green, fake episode with MP3,
+- [x] Gate 1 confirmed on the laptop (Windows): tests green, fake episode with MP3,
       `symposium llm-test` answers through Lehmus
 
 ## Done this session
+- Gate 1 passed on the laptop: 26 tests, fake episode with MP3, and `symposium llm-test`
+  answered with Qwen3.8 27B, Gemma4 31B and Muse Glimmer 30B.
 - Phase 0 finished (see docs/DECISIONS.md for the Lehmus table and voices).
 - Walking skeleton: every agent is a stub in symposium/agents/ with the shared
   `run(run_dir, cfg, llm) -> StepResult` signature. Stubs call `llm.json(..., fake=...)`, so
@@ -34,6 +36,9 @@ Read this first, then docs/PLAN.md, docs/CONTRACTS.md and docs/DECISIONS.md.
   the outline. Replace stub_notes() in symposium/agents/researcher.py.
 
 ## Open problems
+- When the Producer becomes an Agent Framework agent (Phase 4), pass
+  `default_options={"store": False}` to the agent too, or Lehmus returns 501 after tool calls.
+- A full real episode (real LLMs + Kokoro) has not been run yet.
 - GPT OSS 120B and Gemma4 26B MoE return 404 "not found or not ready" on Lehmus. Re-run
   `python scripts/check_lehmus.py` later.
 - `make` is not installed on Windows by default; use the commands below directly.
