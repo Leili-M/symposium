@@ -15,8 +15,12 @@ Short dated log of design choices and why. Newest at the bottom.
 - **Generated audio is not committed** (`samples/*.wav` is git-ignored); sample episodes go
   out as release files later.
 
+- **Voices: host `af_sarah`, expert `am_michael`** (Kokoro, American English), picked by
+  ear from the audition samples. One female and one male voice keeps the speakers easy to
+  tell apart. On the laptop CPU the real-time factor is 0.19 (49.7 s of audio in 9.5 s),
+  so an 8-minute episode renders in about 1.5 minutes and no GPU is needed.
+
 ## Pending (Gate 0)
 
 - Lehmus check results: which models pass tool calling, and through which API.
   Paste the table printed by `scripts/check_lehmus.py` here.
-- Kokoro voices and real-time factor: host = ?, expert = ?, RTF = ?

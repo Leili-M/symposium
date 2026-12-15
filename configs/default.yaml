@@ -1,4 +1,4 @@
-# Episode defaults. Voices are fixed in Phase 0 after scripts/voice_test.py.
+# Episode defaults.
 episode:
   target_minutes: 8
   segments: 4
@@ -11,7 +11,7 @@ research:
 factcheck:
   max_rounds: 2
 voices:
-  host: af_heart            # placeholder until the voice test picks the final pair
+  host: af_sarah
   expert: am_michael
   lang_code: a              # Kokoro: a = American English, b = British English
   sample_rate: 24000
