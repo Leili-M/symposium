@@ -1,0 +1,20 @@
+# Episode defaults. Voices are fixed in Phase 0 after scripts/voice_test.py.
+episode:
+  target_minutes: 8
+  segments: 4
+  audience: beginner        # beginner | expert
+  style: explainer          # explainer | debate
+  language: en
+research:
+  perspectives: 3
+  turns_per_perspective: 3
+factcheck:
+  max_rounds: 2
+voices:
+  host: af_heart            # placeholder until the voice test picks the final pair
+  expert: am_michael
+  lang_code: a              # Kokoro: a = American English, b = British English
+  sample_rate: 24000
+audio:
+  target_lufs: -16
+  words_per_minute: 150

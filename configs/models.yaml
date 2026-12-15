@@ -1,0 +1,25 @@
+# Which Lehmus model id each agent uses.
+# The ids below are the names from the proposal; replace them with the exact ids that
+# `python scripts/check_lehmus.py --list` prints, then re-run the check.
+chat_models:
+  gpt_oss_120b: "gpt-oss-120b"
+  qwen: "Qwen3.8-27B"
+  qwen_flash: "Qwen3.8-27B-Flash"
+  gemma: "Gemma4-31B"
+embedding_model: "embedding-model"
+reranker_model: "reranker"
+whisper_model: "whisper-large-v3"
+
+agents:
+  producer: gpt_oss_120b
+  researcher: qwen
+  outline: gpt_oss_120b
+  host: gpt_oss_120b
+  expert: qwen
+  writer: gpt_oss_120b
+  factchecker: gpt_oss_120b
+  judge: gpt_oss_120b
+
+# API style per model: "responses" or "chat". Filled in from the check_lehmus.py results.
+api_style:
+  default: responses
