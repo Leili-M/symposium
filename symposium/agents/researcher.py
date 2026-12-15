@@ -23,6 +23,7 @@ from symposium.schemas import Brief, Note, Outline, StepResult, read_json, utcno
 from symposium.tools.search import OfflineSearch, Page, Passage, SearchBackend, WebSearch, passages
 
 PASSAGES_PER_TURN = 5
+KEEP_PER_TURN = 3  # top reranked passages kept as notes even if the answer did not cite them
 PREFILTER = 40
 
 
@@ -184,8 +185,11 @@ def converse(
             schema=Answer,
             fake={"answer": top[0].text[:200], "used": list(range(min(4, len(top))))},
         )
-        used = [top[i] for i in dict.fromkeys(ans.used) if 0 <= i < len(top)]
-        used_all += [(q, p) for p in used]
+        # Like STORM's information table, the notes keep what the search found, not only
+        # what one short answer cited: the cited passages plus the best few by reranker.
+        cited = [i for i in dict.fromkeys(ans.used) if 0 <= i < len(top)]
+        keep = list(dict.fromkeys(cited + list(range(min(KEEP_PER_TURN, len(top))))))
+        used_all += [(q, top[i]) for i in keep]
         history.append((q, ans.answer))
     return used_all
 
@@ -212,7 +216,7 @@ def even_outline(brief: Brief, notes: list[Note]) -> dict:
 
 
 def fix_outline(
-    outline: RawOutline, notes: list[Note], brief: Brief, llm: LLM, min_notes: int = 2
+    outline: RawOutline, notes: list[Note], brief: Brief, llm: LLM, min_notes: int = 3
 ) -> Outline:
     """Drop unknown note ids, renumber segments, and give every segment at least
     `min_notes` notes by picking the most relevant ones."""
@@ -239,7 +243,8 @@ def make_outline(brief: Brief, notes: list[Note], llm: LLM) -> Outline:
         f"Plan a {brief.target_minutes:g}-minute, {brief.segments}-segment podcast episode about "
         f"'{brief.topic}' for a {brief.audience} audience ({brief.style} style). Order the segments "
         "so each builds on the last. For each segment give a short title, the goal (what the "
-        "listener learns), the ids of the notes it should use (at least 2, only ids from the list), "
+        "listener learns), the ids of the notes it should use (4 to 6, only ids from the list; "
+        "spread the notes so most of them are used), "
         "and a one-sentence takeaway. Also give a catchy episode title and a one-sentence hook.\n"
         f"Notes:\n{listing}\n"
         'JSON shape: {"title": str, "hook": str, "segments": [{"seg_id": "s1", "title": str, '

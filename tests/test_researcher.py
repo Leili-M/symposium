@@ -135,8 +135,8 @@ def test_fix_outline_repairs_bad_ids():
     }
     out = researcher.fix_outline(researcher.RawOutline.model_validate(raw), notes, brief, LLM(cfg))
     assert [s.seg_id for s in out.segments] == ["s1", "s2"]
-    assert len(out.segments[0].note_ids) == 2 and "n999" not in out.segments[0].note_ids
-    assert out.segments[1].note_ids == ["n001", "n002"]
+    assert len(out.segments[0].note_ids) == 3 and "n999" not in out.segments[0].note_ids
+    assert out.segments[1].note_ids[:2] == ["n001", "n002"] and len(out.segments[1].note_ids) == 3
 
 
 def test_rerank_falls_back_to_overlap_when_server_fails(tmp_path, monkeypatch):

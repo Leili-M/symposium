@@ -24,7 +24,7 @@ from symposium.config import ROOT
 WIKI_API = "https://en.wikipedia.org/w/api.php"
 WIKI_PAGE = "https://en.wikipedia.org/wiki/"
 ARXIV_API = "https://export.arxiv.org/api/query"
-USER_AGENT = "Symposium/0.1 (university course project; podcast research tool)"
+USER_AGENT = "Symposium/0.1 (https://github.com/Leili-M/symposium; university course project)"
 ATOM = {"a": "http://www.w3.org/2005/Atom"}
 
 
