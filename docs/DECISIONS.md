@@ -55,3 +55,19 @@ Short dated log of design choices and why. Newest at the bottom.
 
 Passed on 2026-12-15: the Lehmus table above shows which models support tool calling,
 and samples/voices.wav plays two distinct voices.
+
+## 2026-12-15 (walking skeleton)
+
+- **Contracts are pydantic models that forbid unknown fields** (`extra="forbid"`), so a
+  typo in a field name fails where the file is read instead of being silently dropped.
+- **`factcheck.json` holds only the latest round**; the round history is in the manifest
+  steps (`factcheck_1`, `revise_1`, `factcheck_2`, ...), which keeps the file format small.
+- **Host and Expert share `dialogue_raw.jsonl`**: the Host writes its questions, then the
+  Expert rewrites the file with its answers interleaved (odd turns host, even turns expert).
+- **Canned answers live next to each LLM call** (`llm.json(..., fake=...)`), so each stub
+  shows the exact shape the real call must return, and `--fake-llm` needs no separate
+  fixture files.
+- **Offline runs use beeps instead of Kokoro**, so `make check` takes about a second and
+  needs neither the model download nor a GPU. Real runs use Kokoro.
+- **Orchestration is a fixed sequence for now** (`pipeline.Producer`). The Microsoft Agent
+  Framework manager agent replaces it in Phase 4 and calls the same `run()` functions.

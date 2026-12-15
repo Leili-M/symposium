@@ -1,40 +1,48 @@
 # Handoff
-Updated: 2026-12-15 16:00 (Europe/Helsinki)
-Active phase: 1 Contracts and walking skeleton
+Updated: 2026-12-15 17:00 (Europe/Helsinki)
+Active phase: 1 Contracts and walking skeleton (waiting for the laptop run)
 Last gate passed: Phase 0 (Lehmus check recorded, two voices picked)
-Schema version: 1 (draft)
+Schema version: 1
 
 Read this first, then docs/PLAN.md, docs/CONTRACTS.md and docs/DECISIONS.md.
 
 ## Phase 1 steps
-- [ ] schemas.py with all eight models and schema_version = 1; docs/CONTRACTS.md matches it
-- [ ] llm.py with Lehmus client, cache, retries, JSON validation, --fake-llm
-- [ ] One stub per agent that writes a valid, fake output file
-- [ ] pipeline.py with the Producer calling the stubs in order, including one fake
+- [x] schemas.py with all eight models and schema_version = 1; docs/CONTRACTS.md matches it
+- [x] llm.py with Lehmus client, cache, retries, JSON validation, --fake-llm
+- [x] One stub per agent that writes a valid, fake output file
+- [x] pipeline.py with the Producer calling the stubs in order, including one fake
       Fact-Checker rejection and retry
-- [ ] cli.py: `symposium make "topic" [--fake-llm] [--system D]` and `symposium status <run_dir>`
-- [ ] tests/test_schemas.py and tests/test_skeleton.py; `make check` runs both
+- [x] cli.py: `symposium make "topic" [--fake-llm] [--system D]`, `symposium status <run_dir>`,
+      `symposium llm-test`
+- [x] tests/test_schemas.py, tests/test_llm.py and tests/test_skeleton.py; `make check` runs
+      the tests and an offline episode
+- [ ] Gate 1 confirmed on the laptop (Windows): tests green, fake episode with MP3,
+      `symposium llm-test` answers through Lehmus
 
 ## Done this session
-- Repository scaffold, configs, Makefile, README and docs.
-- scripts/check_lehmus.py and scripts/voice_test.py, both run on the laptop.
-- Voices: host af_sarah, expert am_michael; Kokoro real-time factor 0.19 on CPU.
-- Lehmus: 5 of 7 chat models pass plain, tool and JSON checks on both APIs; embedding,
-  reranker (/v1/rerank) and Whisper work. Results in docs/DECISIONS.md.
-- configs/models.yaml: real API ids; Qwen3.8 27B for most agents, Gemma4 31B for the
-  fact-checker, Muse Glimmer 30B as judge.
+- Phase 0 finished (see docs/DECISIONS.md for the Lehmus table and voices).
+- Walking skeleton: every agent is a stub in symposium/agents/ with the shared
+  `run(run_dir, cfg, llm) -> StepResult` signature. Stubs call `llm.json(..., fake=...)`, so
+  in a real run they already make simple LLM calls; only the Researcher's notes stay canned.
+- The fake Fact-Checker rejects one line in round 1, the Writer revises it, round 2 passes.
+- Voice writes one WAV per line, audio/timings.json and audio/episode.mp3 (beeps offline,
+  Kokoro in real runs).
 
 ## Next step
-- Start Phase 1 with symposium/schemas.py, following the formats in docs/PLAN.md.
+- Phase 2, Researcher: symposium/tools/search.py (Wikipedia search and sections, arXiv
+  search, cached), perspective discovery, question-answer rounds writing notes.jsonl, and
+  the outline. Replace stub_notes() in symposium/agents/researcher.py.
 
 ## Open problems
-- GPT OSS 120B (`azsydsttjnlbfjbgqnwd`) and Gemma4 26B MoE return 404 "not found or not
-  ready". Re-run `python scripts/check_lehmus.py` later; if GPT OSS is back, decide whether
-  to switch the producer, writer and judge to it.
+- GPT OSS 120B and Gemma4 26B MoE return 404 "not found or not ready" on Lehmus. Re-run
+  `python scripts/check_lehmus.py` later.
+- `make` is not installed on Windows by default; use the commands below directly.
 - Lehmus only works on the university VPN (OpenVPN Connect must show Connected).
 
 ## Commands
-- make setup        # install
-- make check        # tests
-- make lehmus       # Lehmus pass/fail table (VPN)
-- make voices       # Kokoro two-voice sample
+- python -m pytest -q                                   # tests
+- symposium make "Black holes" --fake-llm               # offline episode in runs/
+- symposium status runs/<folder>                        # step table of a run
+- symposium llm-test                                    # one real call (VPN)
+- python scripts/check_lehmus.py                        # Lehmus pass/fail table (VPN)
+- make check                                            # tests + offline episode (if make exists)

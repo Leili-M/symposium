@@ -188,12 +188,12 @@ Each phase lists its steps as tasks to tick, then its gate. Tick steps here or i
 
 ### Phase 1: Contracts and walking skeleton (Dec 15 to 16)
 
-- [ ] `schemas.py` with all eight models and `schema_version = 1`; `docs/CONTRACTS.md` matches it
-- [ ] `llm.py` with Lehmus client, cache, retries, JSON validation, `--fake-llm`
-- [ ] One stub per agent that writes a valid, fake output file
-- [ ] `pipeline.py` with the Producer calling the stubs in order, including one fake Fact-Checker rejection and retry
-- [ ] `cli.py`: `symposium make "topic" [--fake-llm] [--system D]` and `symposium status <run_dir>`
-- [ ] `tests/test_schemas.py` and `tests/test_skeleton.py`; `make check` runs both
+- [x] `schemas.py` with all eight models and `schema_version = 1`; `docs/CONTRACTS.md` matches it
+- [x] `llm.py` with Lehmus client, cache, retries, JSON validation, `--fake-llm`
+- [x] One stub per agent that writes a valid, fake output file
+- [x] `pipeline.py` with the Producer calling the stubs in order, including one fake Fact-Checker rejection and retry
+- [x] `cli.py`: `symposium make "topic" [--fake-llm] [--system D]` and `symposium status <run_dir>`
+- [x] `tests/test_schemas.py` and `tests/test_skeleton.py`; `make check` runs both
 
 **Gate 1:** `symposium make "Black holes" --fake-llm` creates a run folder with all eight files and a short MP3 of stub lines, and `make check` is green. From here on, every phase must keep this command working.
 

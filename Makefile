@@ -4,7 +4,7 @@ PYTHON ?= python
 
 help:
 	@echo "make setup     install the package and dev tools (inside your virtualenv)"
-	@echo "make check     run the tests (Phase 1+: also the offline skeleton run)"
+	@echo "make check     run the tests and an offline skeleton episode"
 	@echo "make lehmus    test the Lehmus AI endpoints (needs VPN and .env)"
 	@echo "make voices    render the two-voice Kokoro sample to samples/voices.wav"
 	@echo "make audition  render one sentence per candidate Kokoro voice"
@@ -17,6 +17,7 @@ setup:
 
 check:
 	$(PYTHON) -m pytest -q
+	$(PYTHON) -m symposium.cli make "Black holes" --fake-llm --runs-dir .cache/check-runs
 
 lehmus:
 	$(PYTHON) scripts/check_lehmus.py
@@ -34,4 +35,4 @@ eval:
 	symposium eval --systems B0,B1,D,A2 --topics all
 
 clean:
-	rm -rf .pytest_cache .ruff_cache build dist *.egg-info
+	rm -rf .pytest_cache .ruff_cache build dist *.egg-info .cache/check-runs

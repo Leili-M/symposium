@@ -26,18 +26,36 @@ RATE = 24000
 
 DIALOGUE = [
     ("host", "Welcome back to Symposium. Today we are falling into a black hole, at least in theory."),
-    ("expert", "Happy to be here. A black hole is a region where gravity is so strong that nothing, not even light, can escape."),
+    (
+        "expert",
+        "Happy to be here. A black hole is a region where gravity is so strong that nothing, not even light, can escape.",
+    ),
     ("host", "Wait, so nothing gets out? How does something like that even form?"),
-    ("expert", "Most stellar black holes form when a very massive star runs out of fuel and its core collapses under its own weight."),
+    (
+        "expert",
+        "Most stellar black holes form when a very massive star runs out of fuel and its core collapses under its own weight.",
+    ),
     ("host", "And how big are we talking? Planet sized? Galaxy sized?"),
-    ("expert", "It depends. Stellar black holes are a few times the mass of the Sun, while the one at the centre of our galaxy is about four million solar masses."),
+    (
+        "expert",
+        "It depends. Stellar black holes are a few times the mass of the Sun, while the one at the centre of our galaxy is about four million solar masses.",
+    ),
     ("host", "Four million. That is hard to picture. Let's slow down and take it step by step."),
 ]
 
 CANDIDATES = [
-    "af_heart", "af_bella", "af_nicole", "af_sarah",
-    "am_michael", "am_fenrir", "am_puck", "am_adam",
-    "bf_emma", "bf_isabella", "bm_george", "bm_fable",
+    "af_heart",
+    "af_bella",
+    "af_nicole",
+    "af_sarah",
+    "am_michael",
+    "am_fenrir",
+    "am_puck",
+    "am_adam",
+    "bf_emma",
+    "bf_isabella",
+    "bm_george",
+    "bm_fable",
 ]
 AUDITION_TEXT = "Hi, I'm one of the voices you could pick for Symposium. How do I sound?"
 

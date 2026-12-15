@@ -132,9 +132,7 @@ class Lehmus:
     def __init__(self, key: str, base: str, timeout: float):
         self.key = key
         self.base = base
-        self.client = httpx.Client(
-            headers={"Authorization": f"Bearer {key}"}, timeout=timeout
-        )
+        self.client = httpx.Client(headers={"Authorization": f"Bearer {key}"}, timeout=timeout)
 
     def post(self, path: str, **kw) -> httpx.Response:
         url = path if path.startswith("http") else f"{self.base}{path}"
@@ -184,9 +182,7 @@ def chat_checks(api: Lehmus, report: Report, model: str) -> None:
             "description": "Get the current weather for a city",
             "parameters": TOOL_SCHEMA,
         }
-        r = api.post(
-            "/responses", json={"model": model, "input": TOOL_PROMPT, "tools": [tool]}
-        )
+        r = api.post("/responses", json={"model": model, "input": TOOL_PROMPT, "tools": [tool]})
         if r.status_code != 200:
             return http_error(r)
         calls = [o for o in r.json().get("output", []) if o.get("type") == "function_call"]
@@ -277,7 +273,7 @@ def other_checks(api: Lehmus, report: Report, cfg: dict) -> None:
                 "Oulu is a city in northern Finland.",
             ],
         }
-        root = api.base[: -len("/v1")] if api.base.endswith("/v1") else api.base
+        root = api.base.removesuffix("/v1")
         tried = []
         for url in (f"{api.base}/rerank", f"{root}/rerank", f"{root}/v2/rerank"):
             r = api.post(url, json=body)

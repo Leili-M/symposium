@@ -1,0 +1,126 @@
+"""Episode orchestration: the Producer runs the agents in order, with a review loop between
+the Writer and the Fact-Checker. (Phase 1: a fixed sequence; in Phase 4 the Producer
+becomes a Microsoft Agent Framework manager agent that calls the same run() functions.)"""
+
+from __future__ import annotations
+
+import re
+import traceback
+from collections.abc import Callable
+from datetime import date
+from pathlib import Path
+
+from symposium.agents import expert, factchecker, host, producer, researcher, voice, writer
+from symposium.agents.base import path
+from symposium.config import ROOT, Config
+from symposium.llm import LLM
+from symposium.schemas import Manifest, StepResult, read_json, utcnow, write_json
+
+RUNS_DIR = ROOT / "runs"
+
+
+def slugify(text: str, max_len: int = 40) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return slug[:max_len].rstrip("-") or "episode"
+
+
+def new_run_dir(topic: str, system: str, runs_dir: Path) -> Path:
+    base = f"{date.today().isoformat()}_{slugify(topic)}_{system}"
+    run_dir = runs_dir / base
+    n = 2
+    while run_dir.exists():
+        run_dir = runs_dir / f"{base}-{n}"
+        n += 1
+    run_dir.mkdir(parents=True)
+    return run_dir
+
+
+class Producer:
+    """Runs the steps and keeps manifest.json up to date."""
+
+    def __init__(self, run_dir: Path, cfg: Config, llm: LLM, manifest: Manifest, log: Callable[[str], None]):
+        self.run_dir, self.cfg, self.llm, self.manifest, self.log = run_dir, cfg, llm, manifest, log
+
+    def save(self) -> None:
+        self.manifest.llm_calls = sum(s.llm_calls for s in self.manifest.steps)
+        self.manifest.tokens_in = sum(s.tokens_in for s in self.manifest.steps)
+        self.manifest.tokens_out = sum(s.tokens_out for s in self.manifest.steps)
+        write_json(path(self.run_dir, "manifest"), self.manifest)
+
+    def step(self, name: str, fn: Callable[..., StepResult], **kw) -> StepResult:
+        rec = self.manifest.step(name)
+        rec.status, rec.started_at = "running", utcnow()
+        self.save()
+        try:
+            res = fn(self.run_dir, self.cfg, self.llm, **kw)
+        except Exception as e:
+            rec.status, rec.finished_at = "failed", utcnow()
+            rec.message = f"{type(e).__name__}: {e}"
+            self.manifest.status = "failed"
+            self.save()
+            raise
+        rec.status, rec.finished_at = res.status, utcnow()
+        rec.outputs, rec.message = res.outputs, res.message
+        rec.llm_calls, rec.tokens_in, rec.tokens_out = res.llm_calls, res.tokens_in, res.tokens_out
+        self.save()
+        self.log(f"  {name:<14} {res.status}" + (f"  ({res.message})" if res.message else ""))
+        return res
+
+    def review_loop(self) -> None:
+        max_revisions = self.cfg.factcheck.max_rounds
+        for round_no in range(1, max_revisions + 2):
+            res = self.step(f"factcheck_{round_no}", factchecker.run)
+            if res.status == "ok":
+                return
+            if round_no > max_revisions:
+                self.log(f"  script accepted after {max_revisions} revision rounds with open issues")
+                return
+            self.step(f"revise_{round_no}", writer.run)
+
+
+def make_episode(
+    topic: str,
+    *,
+    system: str = "D",
+    fake_llm: bool = False,
+    runs_dir: Path | None = None,
+    cfg: Config | None = None,
+    log: Callable[[str], None] = print,
+) -> Path:
+    cfg = cfg or Config.load(system=system, fake_llm=fake_llm)
+    if system != "D":
+        raise NotImplementedError(f"system {system} arrives in Phase 6; only D runs now")
+    llm = LLM(cfg)
+    run_dir = new_run_dir(topic, system, runs_dir or RUNS_DIR)
+    agents = ["producer", "researcher", "outline", "host", "expert", "writer", "factchecker"]
+    manifest = Manifest(
+        episode_id=run_dir.name,
+        system=system,
+        topic=topic,
+        fake_llm=cfg.fake_llm,
+        models={a: ("fake" if cfg.fake_llm else cfg.models.model_for(a)) for a in agents}
+        | {"tts": "tone" if cfg.fake_llm else f"kokoro:{cfg.voices.host},{cfg.voices.expert}"},
+        config=cfg.model_dump(exclude={"models"}),
+        created_at=utcnow(),
+    )
+    p = Producer(run_dir, cfg, llm, manifest, log)
+    log(f"Episode {run_dir.name} ({'fake LLM' if cfg.fake_llm else 'Lehmus'})")
+    try:
+        p.step("brief", producer.run, topic=topic, episode_id=run_dir.name)
+        p.step("research", researcher.run)
+        p.step("host", host.run)
+        p.step("expert", expert.run)
+        p.step("write", writer.run)
+        p.review_loop()
+        p.step("voice", voice.run)
+    except Exception:
+        log(traceback.format_exc(limit=3))
+        raise
+    manifest.status = "ok"
+    p.save()
+    log(f"Done: {run_dir}")
+    return run_dir
+
+
+def status(run_dir: Path) -> Manifest:
+    return read_json(path(run_dir, "manifest"), Manifest)
