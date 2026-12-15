@@ -20,7 +20,38 @@ Short dated log of design choices and why. Newest at the bottom.
   tell apart. On the laptop CPU the real-time factor is 0.19 (49.7 s of audio in 9.5 s),
   so an 8-minute episode renders in about 1.5 minutes and no GPU is needed.
 
-## Pending (Gate 0)
+- **Lehmus check (VPN, 15:55 Helsinki time).** Key and base URL work. Results:
 
-- Lehmus check results: which models pass tool calling, and through which API.
-  Paste the table printed by `scripts/check_lehmus.py` here.
+  | Model | API id | responses_plain | chat_plain | responses_tool | chat_tool | json_output |
+  |---|---|---|---|---|---|---|
+  | Qwen3.8 27B | `Qwen3.8-27B` | pass | pass | pass | pass | pass |
+  | Qwen3.8 Flash Next | `Qwen3.8-Flash-Next-NVFP4` | pass | pass | pass | pass | pass |
+  | Gemma4 31B | `jwwqblcgkizlhxjjbkcp` | pass | pass | pass | pass | pass |
+  | Qwen3.6 35B A3B | `ctraxdkjuwfrlivzrhgt` | pass | pass | pass | pass | pass |
+  | Muse Glimmer 30B | `Muse-Glimmer-30B-NVFP4` | pass | pass | pass | pass | pass |
+  | GPT OSS 120B | `azsydsttjnlbfjbgqnwd` | FAIL | FAIL | FAIL | FAIL | FAIL |
+  | Gemma4 26B MoE | `wnofibsjlomanbprgbdp` | FAIL | FAIL | FAIL | FAIL | FAIL |
+
+  | Endpoint | API id | Result |
+  |---|---|---|
+  | embedding | `sxnzyzvwqxurdogkfxoe` | pass (1024 dimensions) |
+  | reranker | `pvjblnljiwsqweinzshz` | pass (`/v1/rerank`) |
+  | whisper | `whisper-large-v3` | pass (transcribed samples/voices.wav) |
+
+  Both failing models answer `404 model not found or not ready`, a server-side state that
+  may be temporary. `/v1/models` lists only the five working chat models.
+- **Use the Responses API** for agents (Microsoft Agent Framework `OpenAIChatClient`):
+  every working model supports tool calls and JSON output through it. Chat Completions
+  stays as the fallback.
+- **Model assignment while GPT OSS 120B is down:** Qwen3.8 27B for producer, researcher,
+  outline, host, expert and writer (fast, about 0.2 to 0.5 s per short request);
+  Gemma4 31B for the fact-checker, so a different model checks the writer's text;
+  Muse Glimmer 30B as the evaluation judge, so the judge is independent of the system.
+  All baselines and ablations write with Qwen3.8 27B so that differences come from the
+  agent design. If GPT OSS 120B comes back, re-run the check and decide again; this only
+  touches `configs/models.yaml`.
+
+## Gate 0
+
+Passed on 2026-12-15: the Lehmus table above shows which models support tool calling,
+and samples/voices.wav plays two distinct voices.

@@ -176,13 +176,13 @@ Each phase lists its steps as tasks to tick, then its gate. Tick steps here or i
 
 ### Phase 0: Setup and connectivity (Dec 15)
 
-- [ ] Create the public GitHub repo `symposium` with the description "Multi-agent AI system that researches any topic and turns it into a fact-checked, two-host podcast with cited sources and natural voices.", MIT licence, the layout above, `.gitignore` with `.env` and `runs/`
-- [ ] `pyproject.toml` with agent-framework-openai, pydantic, httpx, typer, kokoro, soundfile, pydub, pyloudnorm, pytest
-- [ ] Install `espeak-ng` and `ffmpeg`
-- [ ] `.env` with the Lehmus key and base URL; `.env.example` without the key
-- [ ] `scripts/check_lehmus.py`: plain call, tool call, JSON output per chat model; embedding, reranker and Whisper endpoints; prints a pass/fail table
-- [ ] Kokoro: render 30 s of two voices, measure real-time factor, pick the two voices
-- [ ] Write `HANDOFF.md`, copy this plan to `docs/PLAN.md`
+- [x] Create the public GitHub repo `symposium` with the description "Multi-agent AI system that researches any topic and turns it into a fact-checked, two-host podcast with cited sources and natural voices.", MIT licence, the layout above, `.gitignore` with `.env` and `runs/`
+- [x] `pyproject.toml` with agent-framework-openai, pydantic, httpx, typer, kokoro, soundfile, pydub, pyloudnorm, pytest
+- [x] Install `espeak-ng` and `ffmpeg`
+- [x] `.env` with the Lehmus key and base URL; `.env.example` without the key
+- [x] `scripts/check_lehmus.py`: plain call, tool call, JSON output per chat model; embedding, reranker and Whisper endpoints; prints a pass/fail table
+- [x] Kokoro: render 30 s of two voices, measure real-time factor, pick the two voices
+- [x] Write `HANDOFF.md`, copy this plan to `docs/PLAN.md`
 
 **Gate 0:** `python scripts/check_lehmus.py` shows which models pass tool calling (recorded in `DECISIONS.md`), and `samples/voices.wav` plays two distinct voices.
 

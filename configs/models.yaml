@@ -12,16 +12,21 @@ embedding_model: "sxnzyzvwqxurdogkfxoe"       # embedding-model
 reranker_model: "pvjblnljiwsqweinzshz"        # reranker
 whisper_model: "whisper-large-v3"             # Whisper Large v3
 
+# GPT OSS 120B and Gemma4 26B MoE returned "not found or not ready" on 2026-12-15,
+# so no agent uses them for now. See docs/DECISIONS.md.
 agents:
-  producer: gpt_oss_120b
+  producer: qwen
   researcher: qwen
-  outline: gpt_oss_120b
-  host: gpt_oss_120b
+  outline: qwen
+  host: qwen
   expert: qwen
-  writer: gpt_oss_120b
-  factchecker: gpt_oss_120b
-  judge: gpt_oss_120b
+  writer: qwen
+  factchecker: gemma
+  judge: muse
 
-# API style per model: "responses" or "chat". Filled in from the check_lehmus.py results.
+# All working chat models pass plain, tool and JSON checks on both APIs.
 api_style:
   default: responses
+
+# Reranker is served at {base_url}/rerank (base_url ends in /v1).
+reranker_path: /rerank
