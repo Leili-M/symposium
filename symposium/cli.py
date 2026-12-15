@@ -30,6 +30,35 @@ def make(
 
 
 @app.command()
+def research(
+    topics: list[str] = typer.Argument(..., help="One or more topics"),
+    fake_llm: bool = typer.Option(False, "--fake-llm", help="Offline run with made-up sources"),
+    runs_dir: Path = typer.Option(None, "--runs-dir", help="Where run folders go (default: runs/)"),
+) -> None:
+    """Run only the Researcher for each topic and check it against Gate 2."""
+    from symposium.pipeline import research_only
+    from symposium.schemas import Note, Outline, read_json, read_jsonl
+
+    all_ok = True
+    for topic in topics:
+        run_dir = research_only(topic, fake_llm=fake_llm, runs_dir=runs_dir)
+        notes = read_jsonl(run_dir / "notes.jsonl", Note)
+        outline = read_json(run_dir / "outline.json", Outline)
+        urls_ok = all(n.source_url.startswith("https://") for n in notes)
+        segs_ok = all(len(s.note_ids) >= 2 for s in outline.segments)
+        ok = len(notes) >= 25 and urls_ok and segs_ok
+        all_ok &= ok
+        persp = sorted({n.perspective for n in notes})
+        typer.echo(
+            f"{'PASS' if ok else 'FAIL'}  {topic}: {len(notes)} notes, "
+            f"{len({n.source_url for n in notes})} sources, perspectives: {', '.join(persp)}; "
+            f"segments: {[len(s.note_ids) for s in outline.segments]}  -> {run_dir}"
+        )
+    if not all_ok:
+        raise typer.Exit(code=1)
+
+
+@app.command()
 def status(run_dir: Path = typer.Argument(..., help="A folder under runs/")) -> None:
     """Show the status of every step of a run."""
     from symposium.pipeline import status as read_status

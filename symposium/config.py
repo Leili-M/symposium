@@ -23,6 +23,7 @@ class EpisodeCfg(BaseModel):
 class ResearchCfg(BaseModel):
     perspectives: int = 3
     turns_per_perspective: int = 3
+    use_arxiv: bool = True
 
 
 class FactcheckCfg(BaseModel):

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -92,6 +93,22 @@ def parse_json(text: str) -> Any:
     return json.loads(candidate)
 
 
+_WORD = re.compile(r"[a-z0-9]+")
+_STOP = set(
+    "the a an of and or to in on for is are was were be by with as at from that this it its "
+    "what how why who".split()
+)
+
+
+def overlap_score(query: str, doc: str) -> float:
+    """Share of the query's content words that appear in the document."""
+    q = {w for w in _WORD.findall(query.lower()) if w not in _STOP}
+    if not q:
+        return 0.0
+    d = set(_WORD.findall(doc.lower()))
+    return len(q & d) / len(q)
+
+
 class LLM:
     def __init__(
         self,
@@ -108,6 +125,7 @@ class LLM:
         self.cache = DiskCache(cache_dir or ROOT / ".cache" / "llm", enabled=use_cache)
         self.max_retries = max_retries
         self.usage = Usage()
+        self._lock = threading.Lock()
         self._client: httpx.Client | None = None
         self._transport = transport
         self._timeout = timeout
@@ -187,12 +205,39 @@ class LLM:
                 )
         raise LLMError(f"{agent}: no valid JSON after {repair_rounds + 1} tries: {last_error}")
 
+    def rerank(self, query: str, documents: list[str]) -> list[float]:
+        """Relevance score per document (higher is better).
+
+        Uses the Lehmus reranker; in fake mode, or if the reranker fails, falls back to
+        word overlap so research never stops on it.
+        """
+        if not documents:
+            return []
+        if self.fake:
+            return [overlap_score(query, d) for d in documents]
+        payload = {"model": self.cfg.models.reranker_model, "query": query, "documents": documents}
+        key = request_key({"api": "rerank", **payload})
+        hit = self.cache.get(key)
+        if hit is not None:
+            return hit
+        try:
+            data = self._post(self.cfg.models.reranker_path, payload)
+            results = data.get("results") or data.get("data") or []
+            scores = [0.0] * len(documents)
+            for r in results:
+                scores[int(r["index"])] = float(r.get("relevance_score", r.get("score", 0.0)))
+        except (LLMError, KeyError, ValueError, TypeError):
+            return [overlap_score(query, d) for d in documents]
+        self.cache.set(key, scores)
+        return scores
+
     # -- internals -------------------------------------------------------------------
 
     def _fake(self, agent: str, fake: Fake) -> Any:
         if fake is None:
             raise LLMError(f"{agent}: no canned answer for --fake-llm mode")
-        self.usage.calls += 1
+        with self._lock:
+            self.usage.calls += 1
         return fake() if callable(fake) else fake
 
     def _complete(
@@ -219,7 +264,8 @@ class LLM:
         key = request_key({"api": "responses", **payload})
         hit = self.cache.get(key)
         if hit is not None:
-            self.usage.cached += 1
+            with self._lock:
+                self.usage.cached += 1
             return hit["text"]
 
         data = self._post("/responses", payload)
@@ -227,9 +273,10 @@ class LLM:
         if not text.strip():
             raise LLMError(f"{agent}: empty answer from {model}")
         usage = data.get("usage") or {}
-        self.usage.calls += 1
-        self.usage.tokens_in += int(usage.get("input_tokens") or 0)
-        self.usage.tokens_out += int(usage.get("output_tokens") or 0)
+        with self._lock:
+            self.usage.calls += 1
+            self.usage.tokens_in += int(usage.get("input_tokens") or 0)
+            self.usage.tokens_out += int(usage.get("output_tokens") or 0)
         self.cache.set(key, {"text": text, "usage": usage, "model": model})
         return text
 

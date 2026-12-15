@@ -78,6 +78,41 @@ class Producer:
             self.step(f"revise_{round_no}", writer.run)
 
 
+def new_manifest(run_dir: Path, topic: str, system: str, cfg: Config) -> Manifest:
+    agents = ["producer", "researcher", "outline", "host", "expert", "writer", "factchecker"]
+    return Manifest(
+        episode_id=run_dir.name,
+        system=system,
+        topic=topic,
+        fake_llm=cfg.fake_llm,
+        models={a: ("fake" if cfg.fake_llm else cfg.models.model_for(a)) for a in agents}
+        | {"tts": "tone" if cfg.fake_llm else f"kokoro:{cfg.voices.host},{cfg.voices.expert}"},
+        config=cfg.model_dump(exclude={"models"}),
+        created_at=utcnow(),
+    )
+
+
+def research_only(
+    topic: str,
+    *,
+    fake_llm: bool = False,
+    runs_dir: Path | None = None,
+    log: Callable[[str], None] = print,
+) -> Path:
+    """Brief and research steps only (for checking the Researcher on its own)."""
+    cfg = Config.load(fake_llm=fake_llm)
+    llm = LLM(cfg)
+    run_dir = new_run_dir(topic, "D", runs_dir or RUNS_DIR)
+    manifest = new_manifest(run_dir, topic, "D", cfg)
+    p = Producer(run_dir, cfg, llm, manifest, log)
+    log(f"Research {run_dir.name} ({'fake LLM' if cfg.fake_llm else 'Lehmus'})")
+    p.step("brief", producer.run, topic=topic, episode_id=run_dir.name)
+    p.step("research", researcher.run)
+    manifest.status = "ok"
+    p.save()
+    return run_dir
+
+
 def make_episode(
     topic: str,
     *,
@@ -92,17 +127,7 @@ def make_episode(
         raise NotImplementedError(f"system {system} arrives in Phase 6; only D runs now")
     llm = LLM(cfg)
     run_dir = new_run_dir(topic, system, runs_dir or RUNS_DIR)
-    agents = ["producer", "researcher", "outline", "host", "expert", "writer", "factchecker"]
-    manifest = Manifest(
-        episode_id=run_dir.name,
-        system=system,
-        topic=topic,
-        fake_llm=cfg.fake_llm,
-        models={a: ("fake" if cfg.fake_llm else cfg.models.model_for(a)) for a in agents}
-        | {"tts": "tone" if cfg.fake_llm else f"kokoro:{cfg.voices.host},{cfg.voices.expert}"},
-        config=cfg.model_dump(exclude={"models"}),
-        created_at=utcnow(),
-    )
+    manifest = new_manifest(run_dir, topic, system, cfg)
     p = Producer(run_dir, cfg, llm, manifest, log)
     log(f"Episode {run_dir.name} ({'fake LLM' if cfg.fake_llm else 'Lehmus'})")
     try:
