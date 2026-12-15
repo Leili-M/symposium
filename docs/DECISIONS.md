@@ -106,3 +106,5 @@ and samples/voices.wav plays two distinct voices.
 - **Expert lines keep their sources:** if the Writer drops the ids of a factual expert line,
   the ids of the closest raw expert turn are put back; ids not used in the segment's raw
   turns are removed.
+- **Gate 3 results:** Black holes 1,113 words, History of coffee 1,080, Large language models
+  1,144 (target 1,080); no expert line without sources; coffee episode 7 min 43 s of audio.

@@ -209,11 +209,11 @@ Each phase lists its steps as tasks to tick, then its gate. Tick steps here or i
 
 ### Phase 3: Dialogue agents (Dec 17)
 
-- [ ] `tools/notes.py`: embedding index over notes plus reranker search
-- [ ] Host agent: opening, questions, transitions, recap per segment
-- [ ] Expert agent: answers only from notes, records note ids, says "we don't know" otherwise
-- [ ] Writer agent: merges into `script.jsonl`, adds styles and pauses, hits the target length (about 150 words per minute)
-- [ ] Tests that every expert line with a fact has note ids
+- [x] `tools/notes.py`: embedding index over notes plus reranker search
+- [x] Host agent: opening, questions, transitions, recap per segment
+- [x] Expert agent: answers only from notes, records note ids, says "we don't know" otherwise
+- [x] Writer agent: merges into `script.jsonl`, adds styles and pauses, hits the target length (about 150 words per minute)
+- [x] Tests that every expert line with a fact has note ids
 
 **Gate 3:** a full script for 3 topics, within ±20% of target length, valid against the schema.
 

@@ -1,21 +1,29 @@
 # Handoff
-Updated: 2026-12-16 01:30 (Europe/Helsinki)
-Active phase: 3 Dialogue agents
-Last gate passed: Phase 2 (25+ sourced notes and a cited outline for 3 topics)
+Updated: 2026-12-16 01:45 (Europe/Helsinki)
+Active phase: 4 Fact-Checker and Producer
+Last gate passed: Phase 3 (full scripts for 3 topics within ±20% of target length)
 Schema version: 1
 
 Read this first, then docs/PLAN.md, docs/CONTRACTS.md and docs/DECISIONS.md.
 
-## Phase 3 steps
-- [x] tools/notes.py: embedding index over notes plus reranker search
-- [x] Host agent: opening, questions, transitions, recap; turn by turn with the Expert
-- [x] Expert agent: answers only from notes, records note ids, says naturally when
-      something is not known (no "the provided notes...")
-- [x] Writer agent: script.jsonl with styles and pauses, target length at 135 wpm
-- [x] Tests that every expert line with a fact has note ids (tests/test_dialogue.py)
-- [ ] Gate 3 on the laptop: `symposium script "Black holes" "History of coffee" "Large language models"`
+## Phase 4 steps
+- [ ] Fact-Checker: check every line (host lines too: the host once stated an unsupported
+      "world's most traded crop"); split lines into claims; best note via the note index;
+      strict verdicts (a Venice answer cited an Ottoman-cities note and still passed);
+      "we don't know" lines are not_factual and stay out of the support rate
+- [ ] Writer revision mode edits only the flagged lines (exists; check it with real models)
+- [ ] Producer as a Microsoft Agent Framework manager agent (store=False in default_options,
+      or Lehmus returns 501): decides re-research, revision or accept; at most 2 rounds
+- [ ] manifest.json with costs and step status (exists)
 
 ## Done this session
+- Phase 3: Host and Expert talk turn by turn (dialogue step), the Expert searches all notes
+  (tools/notes.py: embeddings + reranker), Writer polishes to the target length.
+  Gate 3 passed on the laptop: Black holes 1,113 words (103%), History of coffee 1,080
+  (100%), Large language models 1,144 (106%); 0 expert lines without sources. The full
+  coffee episode is 7 min 43 s. `symposium script "topic" ...` checks Gate 3.
+- After Gate 3: the host may not name the expert (a run said "Dr. Chen"), states no facts
+  even in the hook, and recaps only what was said; "our current notes" is now caught.
 - Phase 2 Researcher (symposium/agents/researcher.py, symposium/tools/search.py): perspective
   discovery from related Wikipedia articles, concurrent question-answer rounds per
   perspective with Wikipedia + arXiv search and the Lehmus reranker, notes = real source

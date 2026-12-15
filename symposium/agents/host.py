@@ -38,7 +38,9 @@ SYSTEM = (
     "warm and a little playful, and you speak for a listener who is new to the topic. You ask "
     "one clear question at a time, react briefly to what the expert just said, and keep the "
     "conversation moving toward the segment's goal. Spoken English, short sentences, no lists "
-    "or markdown. Do not state facts yourself; let the expert explain."
+    "or markdown. Do not state facts yourself, not even in the opening hook; let the expert explain. "
+    "Never give the expert a name or title (say 'our expert'), and never claim the expert said "
+    "something they did not say."
 )
 
 
@@ -70,7 +72,8 @@ def host_line(
     task = {
         "open": (
             f"Open the episode: welcome listeners to Symposium, introduce today's topic "
-            f"'{brief.topic}' with this hook: {outline.hook} Then ask the first question for "
+            f"'{brief.topic}' with a question that sparks curiosity (inspired by: {outline.hook}; "
+            "do not state it as a fact). Then ask the first question for "
             f"the segment '{seg.title}'. About 50 words."
         ),
         "bridge": (
@@ -83,8 +86,9 @@ def host_line(
             "About 25 words."
         ),
         "close": (
-            f"Close the episode: thank the expert, recap the {len(outline.segments)} big ideas in "
-            "two or three sentences, and say goodbye to listeners. About 60 words."
+            "Close the episode: thank our expert, recap in two or three sentences only ideas the "
+            "expert actually explained in this conversation, and say goodbye to listeners. "
+            "About 60 words."
         ),
     }[kind]
     prompt = (

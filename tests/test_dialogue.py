@@ -36,7 +36,12 @@ def test_every_expert_line_has_sources(run_dir):
 
 @pytest.mark.parametrize(
     "text",
-    ["The provided notes do not cover that.", "According to the passages, yes.", "As note n012 says"],
+    [
+        "The provided notes do not cover that.",
+        "According to the passages, yes.",
+        "As note n012 says",
+        "That is not detailed in our current notes.",
+    ],
 )
 def test_meta_talk_is_detected(text):
     assert META_TALK.search(text)

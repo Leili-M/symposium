@@ -18,7 +18,8 @@ from symposium.tools.notes import NoteIndex
 
 NOTES_PER_ANSWER = 6
 META_TALK = re.compile(
-    r"\b(provided|given|available|these|the) (notes|passages|sources|documents|context)\b|\bnote n?\d{3}\b",
+    r"\b(provided|given|available|these|the|our|my|current|research)\s+(\w+\s+)?"
+    r"(notes|passages|sources|documents|context)\b|\bnote n?\d{3}\b",
     re.IGNORECASE,
 )
 

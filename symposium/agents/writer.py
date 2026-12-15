@@ -49,7 +49,9 @@ SYSTEM = (
     "conversation into natural, lively spoken dialogue: contractions, short sentences, the "
     "odd 'right?' or 'wow', no lists or markdown, no stage directions. You never add facts "
     "that are not in the expert's raw turns, and every line that states a fact keeps the "
-    "note ids of the raw turn it came from. Nobody on air mentions notes, sources or ids."
+    "note ids of the raw turn it came from. The host states no facts and never refers to "
+    "something as said earlier unless it was. Nobody on air has a name, and nobody mentions "
+    "notes, sources or ids."
 )
 
 
