@@ -108,6 +108,16 @@ def passages(page: Page, max_chars: int = 700, min_chars: int = 80) -> list[Pass
     return out
 
 
+ARXIV_STOP = set("a an and the of in on for to with from by about how what why is are history".split())
+
+
+def arxiv_query(query: str) -> str:
+    """arXiv matches `all:` terms one by one, so "history of coffee" finds unrelated papers.
+    Require every content word instead: all:coffee (stop words and 'history' dropped)."""
+    words = [w for w in re.findall(r"[A-Za-z0-9-]+", query.lower()) if w not in ARXIV_STOP]
+    return " AND ".join(f"all:{w}" for w in words) or f"all:{query}"
+
+
 class WebSearch:
     """Wikipedia and arXiv over HTTP, with a disk cache."""
 
@@ -192,7 +202,7 @@ class WebSearch:
     def arxiv_search(self, query: str, limit: int = 3) -> list[Page]:
         with self._arxiv_lock:  # arXiv asks for one request every 3 seconds
             wait = self.arxiv_delay - (time.time() - self._arxiv_last)
-            params = {"search_query": f"all:{query}", "start": 0, "max_results": limit}
+            params = {"search_query": arxiv_query(query), "start": 0, "max_results": limit}
             key = request_key({"url": ARXIV_API, "params": params})
             if wait > 0 and self.cache.get(key) is None:
                 time.sleep(wait)

@@ -163,3 +163,10 @@ def test_rerank_uses_server_scores(tmp_path, monkeypatch):
 
     llm = LLM(Config.load(), cache_dir=tmp_path, transport=httpx.MockTransport(handler))
     assert llm.rerank("q", ["a", "b"]) == [0.1, 0.9]
+
+
+def test_arxiv_query_requires_every_content_word():
+    from symposium.tools.search import arxiv_query
+
+    assert arxiv_query("Black hole formation") == "all:black AND all:hole AND all:formation"
+    assert arxiv_query("history of coffee") == "all:coffee"
