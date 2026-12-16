@@ -106,10 +106,12 @@ def review(
         run_dir = make_episode(topic, fake_llm=fake_llm, runs_dir=runs_dir, voice=False)
         m = read_status(run_dir)
         checks = [s for s in m.steps if s.name.startswith("factcheck_")]
-        rates = [float(re.search(r"support ([0-9.]+)", s.message).group(1)) for s in checks]
+        found = [re.search(r"support ([0-9.]+)", s.message or "") for s in checks]
+        rates = [float(x.group(1)) for x in found if x]
         revisions = sum(s.name.startswith("revise_") for s in m.steps)
         improved = len(rates) < 2 or rates[-1] > rates[0] or rates[0] == 1.0
-        ok = revisions <= 2 and improved
+        last_checked = bool(checks) and checks[-1].status != "failed"
+        ok = m.status == "ok" and last_checked and revisions <= 2 and improved
         all_ok &= ok
         typer.echo(
             f"{'PASS' if ok else 'FAIL'}  {topic}: support {' -> '.join(f'{r:.0%}' for r in rates)}, "

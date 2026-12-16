@@ -147,3 +147,9 @@ and samples/voices.wav plays two distinct voices.
 ## 2026-12-16: Orchestration pattern named and documented
 
 - The course asks for a multi-agent orchestration pattern from Lecture 4. Symposium uses supervisor orchestration with dynamic planning (the Producer), with sequential stages, concurrent per-segment workers, Host/Expert turn-taking and a Writer/Fact-Checker maker–checker loop inside it. Written up in docs/ARCHITECTURE.md with the diagram and the code locations; the README links to it.
+
+## 2026-12-16: Phase 4 rerun and failure-path fixes
+
+- Rerun of Large language models on 2da3102: support 70% -> 90% -> 97%, the segment-4 question is kept, host and expert alternate, extra-research notes cited three times.
+- A run interrupted by sleep and a lost VPN showed two bugs. If the check after the last revision failed, the fallback did not check again and the run was marked ok; the fixed-order fallback now re-checks an unchecked revision, and a second failure fails the run. `symposium review` crashed on a failed check with no support rate; it now skips it and counts the run as failed.
+- Keep the laptop on power during long runs: Windows Modern Standby drops the VPN.

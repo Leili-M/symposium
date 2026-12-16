@@ -165,3 +165,34 @@ def test_failed_step_is_reported_and_can_be_retried(tmp_path, monkeypatch):
     assert "failed" in first and "call it again" in first
     assert write_script().startswith("Script ok")
     assert runner.manifest.status == "running"
+
+
+def test_unchecked_last_revision_is_checked_before_finishing(tmp_path, monkeypatch):
+    cfg = Config.load(fake_llm=True)
+    cfg.factcheck.max_rounds = 1
+    llm = LLM(cfg)
+    run_dir = new_run_dir("t", "D", tmp_path)
+    runner = StepRunner(run_dir, cfg, llm, new_manifest(run_dir, "t", "D", cfg), log=lambda m: None)
+    runner.step("brief", producer.run, topic="t", episode_id=run_dir.name)
+    tools = producer.EpisodeTools(runner, voice=False)
+    tools.run_research()
+    tools.write_dialogue()
+    tools.write_script()
+    tools.check_facts()
+    tools.revise_script()
+
+    from symposium.agents import factchecker
+
+    real = factchecker.run
+
+    def offline(*a, **k):
+        raise RuntimeError("cannot reach the server")
+
+    monkeypatch.setattr(factchecker, "run", offline)
+    check = tools.all()[4]
+    assert "failed" in check()
+    monkeypatch.setattr(factchecker, "run", real)
+    tools.finish_fixed()
+    names = [(s.name, s.status) for s in runner.manifest.steps if s.name.startswith("factcheck_")]
+    assert names[-1][1] != "failed"
+    assert read_json(run_dir / "factcheck.json", FactCheck).round == 2

@@ -233,6 +233,10 @@ class EpisodeTools:
             if self.revisions < self.checks:
                 self.revise_script()
             self.check_facts()
+        if self.revisions and self.checks <= self.revisions:
+            # The last revision was never checked (for example the check failed on a lost
+            # connection): check it now, and let a second failure fail the run.
+            self.check_facts()
         if "render_audio" not in self.done:
             self.render_audio()
 
