@@ -105,3 +105,55 @@ def test_length_pass_runs_when_script_is_off_target(run_dir):
 
     m = read_json(run_dir / "manifest.json", Manifest)
     assert "1 length pass" in m.step("write").message
+
+
+def test_revise_uses_all_notes_and_cuts_repeat_host_lines():
+    from symposium.schemas import Claim, FactCheck, RevisionRequest
+
+    llm = LLM(Config.load(fake_llm=True))
+    texts = ["Stars collapse into black holes.", "Hawking radiation slowly shrinks black holes."]
+    notes = {
+        f"n00{i}": Note(
+            note_id=f"n00{i}",
+            perspective="p",
+            question="q",
+            text=t,
+            source_url="https://x",
+            source_title="x",
+            retrieved_at="2026-12-15T00:00:00Z",
+        )
+        for i, t in enumerate(texts, 1)
+    }
+    lines = [
+        ScriptLine(line_id="L001", seg_id="s1", speaker="host", text="Do black holes last forever?"),
+        ScriptLine(
+            line_id="L002", seg_id="s1", speaker="expert", text="They live forever.", note_ids=["n001"]
+        ),
+        ScriptLine(line_id="L003", seg_id="s1", speaker="host", text="So they grow without end."),
+    ]
+    check = FactCheck(
+        round=2,
+        passed=False,
+        support_rate=0.5,
+        claims=[
+            Claim(
+                line_id="L002", claim="Black holes shrink through Hawking radiation", verdict="unsupported"
+            ),
+            Claim(line_id="L003", claim="Black holes grow without end", verdict="unsupported"),
+        ],
+        revision_requests=[
+            RevisionRequest(line_id="L002", instruction="fix"),
+            RevisionRequest(line_id="L003", instruction="fix"),
+        ],
+    )
+    seen = []
+    real_json = llm.json
+
+    def spy(agent, prompt, **kw):
+        seen.append(prompt)
+        return real_json(agent, prompt, **kw)
+
+    llm.json = spy
+    out = writer.revise(lines, check, notes, llm)
+    assert [x.line_id for x in out] == ["L001", "L002"]
+    assert "n002" in seen[0]

@@ -134,3 +134,11 @@ and samples/voices.wav plays two distinct voices.
   with the strict prompt; Qwen missed one and Muse flagged every correct line.
 - **Revisions see the previous line** so an expert answer still answers the host's question;
   in one run a revision had removed the answer and only kept a supported but off-topic line.
+
+## 2026-12-16: Revisions see every note
+
+- Notes added by extra research never reached the Writer: `revise()` only looked at the line's own note ids and the Fact-Checker's `best_note_id`, both chosen before the new notes existed. Each revision now also searches all notes for the flagged claim (top 3).
+- A host line flagged again in round 2 or later is cut. The host states no facts, so a line that keeps failing adds nothing.
+- When the notes do not cover a point, the rewrite says it goes beyond the episode, instead of claiming that nobody knows.
+- Rewrites that mention notes or sources on air are asked again once.
+- The fact-check prompt allows two listed notes together to support a claim.

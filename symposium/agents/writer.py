@@ -193,27 +193,40 @@ def write_script(
 
 
 def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], llm: LLM) -> list[ScriptLine]:
+    """Rewrite only the flagged lines. Each rewrite sees the notes the line cites, the
+    Fact-Checker's best notes, and a fresh search over all notes (so notes from extra
+    research reach the Writer). A host line flagged again after a revision is cut."""
+    from symposium.tools.notes import NoteIndex
+
+    index = NoteIndex(list(notes.values()), llm)
     by_id = {line.line_id: line for line in lines}
     pos = {line.line_id: i for i, line in enumerate(lines)}
+    drop: set[str] = set()
     for req in check.revision_requests:
         line = by_id.get(req.line_id)
         if line is None:
             continue
-        claim = next((c for c in check.claims if c.line_id == req.line_id), None)
-        best = notes.get(claim.best_note_id) if claim and claim.best_note_id else None
+        flagged = [c for c in check.claims if c.line_id == req.line_id]
+        if line.speaker == "host" and check.round >= 2:
+            drop.add(line.line_id)  # the host states no facts; a second failure means cut it
+            continue
+        relevant = [notes[i] for i in line.note_ids if i in notes]
+        relevant += [notes[c.best_note_id] for c in flagged if c.best_note_id in notes]
+        for c in flagged:
+            relevant += index.search(c.claim, k=3)
+        uniq = {n.note_id: n for n in relevant}
+        notes_text = "\n".join(f"{n.note_id}: {n.text}" for n in uniq.values()) or "(none)"
+        best = next((notes[c.best_note_id] for c in flagged if c.best_note_id in notes), None)
         fake = {
             "text": best.text if best else line.text,
             "note_ids": [best.note_id] if best else line.note_ids,
         }
-        flagged = [c for c in check.claims if c.line_id == req.line_id and c.best_note_id in notes]
-        relevant = [notes[i] for i in line.note_ids if i in notes] + [notes[c.best_note_id] for c in flagged]
-        uniq = {n.note_id: n for n in relevant}
-        notes_text = "\n".join(f"{n.note_id}: {n.text}" for n in uniq.values()) or "(none)"
         i = pos[req.line_id]
         before = lines[i - 1] if i > 0 else None
         context = (
             f"It answers this line ({before.speaker}): {before.text}\nThe new line must still answer it "
-            "naturally (if the notes cannot, say briefly that this is not well established).\n"
+            "with what the notes support; if they do not cover the point, say briefly that it goes "
+            "beyond today's episode (do not claim that nobody knows).\n"
             if before is not None and before.speaker != line.speaker
             else ""
         )
@@ -225,16 +238,24 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
                 if line.speaker == "host"
                 else ""
             )
-            + "Keep the speaker's tone and about the same length. Return the ids of the notes "
-            "that support the new line.\n"
+            + "Keep the speaker's tone and about the same length. Never mention notes or sources "
+            "on air. Return the ids of the notes that support the new line.\n"
             f"{context}Line ({line.speaker}): {line.text}\n"
             f"Fact-checker: {req.instruction}\nNotes:\n{notes_text}\n"
             'JSON shape: {"text": str, "note_ids": [str]}'
         )
         rev = llm.json("writer", prompt, schema=Revision, system=SYSTEM, fake=fake)
+        if META_TALK.search(rev.text):
+            rev = llm.json(
+                "writer",
+                prompt + "\nYour last version mentioned notes or sources on air; remove that.",
+                schema=Revision,
+                system=SYSTEM,
+                fake=fake,
+            )
         line.text = rev.text.strip() or line.text
         line.note_ids = [] if line.speaker == "host" else [i for i in rev.note_ids if i in notes]
-    return lines
+    return [x for x in lines if x.line_id not in drop]
 
 
 def run(run_dir: Path, cfg: Config, llm: LLM) -> StepResult:
