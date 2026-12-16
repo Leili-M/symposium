@@ -51,7 +51,7 @@ TOLERANCE = 0.15  # aim inside ±15% so the ±20% gate has room
 
 
 MAX_BACKCHANNEL_WORDS = 4
-MAX_TURN_WORDS = 45  # a longer expert line is split, with a listener backchannel between
+MAX_TURN_WORDS = 32  # a longer expert line is split, with a listener backchannel between
 BACKCHANNELS = ["Mm-hm.", "Right.", "Yeah.", "Okay.", "Huh.", "Mm.", "Sure."]
 
 
@@ -176,32 +176,32 @@ def tidy(lines: list[WLine]) -> list[WLine]:
 
 
 def split_long(lines: list[WLine]) -> list[WLine]:
-    """Split an expert line over MAX_TURN_WORDS at a sentence boundary near its middle and
-    put a short listener backchannel between the halves, so nobody talks for half a minute
-    without a sound from the other side. Both halves keep the line's note ids."""
+    """Split an expert line over MAX_TURN_WORDS at sentence boundaries into pieces of about
+    equal length and put a short listener backchannel between them, so nobody talks for
+    half a minute without a sound from the other side. Every piece keeps the line's note ids."""
     out: list[WLine] = []
     for line in lines:
-        parts = [line]
-        while parts[-1].speaker == "expert" and len(parts[-1].text.split()) > MAX_TURN_WORDS:
-            sents = _sentences(parts[-1].text)
-            if len(sents) < 2:
-                break
-            half = len(parts[-1].text.split()) / 2
-            acc, cut = 0, 1
-            for i, sent in enumerate(sents[:-1], 1):
-                acc += len(sent.split())
-                cut = i
-                if acc >= half:
-                    break
-            first, rest = " ".join(sents[:cut]), " ".join(sents[cut:])
-            tail = parts.pop()
-            reaction = BACKCHANNELS[(len(out) + len(parts)) % len(BACKCHANNELS)]
-            parts += [
-                tail.model_copy(update={"text": first}),
-                WLine(speaker="host", text=reaction, style="neutral", delivery="backchannel"),
-                tail.model_copy(update={"text": rest, "delivery": "turn"}),
-            ]
-        out += parts
+        total = len(line.text.split())
+        sents = _sentences(line.text)
+        if line.speaker != "expert" or total <= MAX_TURN_WORDS or len(sents) < 2:
+            out.append(line)
+            continue
+        target = total / -(-total // MAX_TURN_WORDS)
+        pieces: list[list[str]] = [[]]
+        size = 0
+        for sent in sents:
+            n = len(sent.split())
+            if pieces[-1] and (size >= target or size + n > MAX_TURN_WORDS):
+                pieces.append([])
+                size = 0
+            pieces[-1].append(sent)
+            size += n
+        for k, piece in enumerate(pieces):
+            if k:
+                reaction = BACKCHANNELS[(len(out)) % len(BACKCHANNELS)]
+                out.append(WLine(speaker="host", text=reaction, style="neutral", delivery="backchannel"))
+            update = {"text": " ".join(piece)} | ({"delivery": "turn"} if k else {})
+            out.append(line.model_copy(update=update))
     return out
 
 

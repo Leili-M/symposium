@@ -212,3 +212,11 @@ and samples/voices.wav plays two distinct voices.
 - The owner wants the episode shown with two animated characters, like a reference picture of two cartoon podcasters facing each other at microphones, and online. The characters are our own drawings in that style (SVG): the host on the left, the expert on the right, microphones and a live sound wave between them. The picture itself is someone else's work and is not used.
 - The animation runs in the browser instead of rendering a video: the mouth of whoever is speaking (from `timings.json`) opens with the loudness of the audio (Web Audio analyser), with head movement, blinking and a wave coloured by speaker. No GPU or video encoding is needed, and the same page works on GitHub Pages and inside a Django app.
 - `symposium site` exports finished runs (MP3, show notes and one `episode.json` with lines, times, citations and sources) next to the player files.
+
+## 2026-12-16: After the first full Dia2 episode
+
+- Run D-11 (Black holes): 7:19, -16.4 LUFS, true peak -1.8 dB, support 0.714 -> 0.984 -> 1.0 over 63 claims, 9 Dia2 chunks, about 28 minutes on the laptop. Thinking pauses come out well ("Hmm... that's a good question." at 2:26).
+- Dia2 swapped the voices in every chunk whose text opened with the expert ([S2]) and in none of the others; starting such a chunk with a host line fixed it in 2 of 2 tries. Likely cause: the expert voice prompt is the last thing Dia2 hears, so an opening [S2] reads as a change of speaker. Chunks now close before a host line when they get too long, and a chunk that still opens with the expert gets a host "Mm-hmm." lead-in that is cut out by its word time.
+- The player loads the whole MP3 into memory, because simple servers without Range requests made seeking jump back to the start.
+- `symposium site` takes the runs to publish (or `--all`) and leaves out test runs, so the owner chooses what goes online.
+- The Writer moves toward the hand-written sample the owner liked: shorter expert lines (split above 32 words), no rhetorical questions from the expert, no repeated or summed-up points, and the host does not bring in technical terms first.

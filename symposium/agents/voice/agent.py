@@ -26,6 +26,7 @@ from symposium.tools.tts import KokoroTTS, ToneTTS
 
 BACKCHANNEL_DB = -7.0  # a listener's "mm-hm" sits under the speaker, not on top
 INTERRUPT_GAP_MS = 60  # with no overlap, an interruption follows almost at once
+LEAD_IN_MARGIN_S = 0.04  # keep a little air before the first word after a cut lead-in
 
 
 def pick_engine(cfg: Config):
@@ -112,9 +113,11 @@ def by_dialogue(lines: list[ScriptLine], run_dir: Path, cfg: Config, voices: dic
     cursor = 0
     for c_i, (chunk, (wave, words)) in enumerate(zip(chunks, rendered, strict=True)):
         cut, stop = audio.trim_bounds(wave, rate)
-        wave = wave[cut:stop]  # word times count from the untrimmed start, so shift them
         chunk_lines = [lines[i] for i in chunk.lines]
-        found = dt.line_starts(chunk_lines, words, (stop) / rate)
+        found = dt.line_starts(chunk_lines, words, stop / rate, skip=chunk.lead_in)
+        if chunk.lead_in:  # drop the host lead-in that only sets the voices straight
+            cut = min(stop, max(cut, int((found[0] - LEAD_IN_MARGIN_S) * rate)))
+        wave = wave[cut:stop]  # word times count from the untrimmed start, so shift them
         starts = [min(len(wave), max(0, int(s * rate) - cut)) for s in found]
         ends = starts[1:] + [len(wave)]
         for i, st, en in zip(chunk.lines, starts, ends, strict=True):

@@ -39,6 +39,7 @@ TAG = {"host": "[S1]", "expert": "[S2]"}
 # A '...' inside a line becomes a short silent break, which Dia2 honours; it is not a word,
 # so it does not shift the word count used for line times.
 BREAK = '<break time="0.3s"/>'
+LEAD_IN = "Mm-hmm."
 PAUSE_RE = re.compile(r"(\.\.\.|…)\s+(?=\S)")
 
 
@@ -70,23 +71,49 @@ def spoken_words(text: str) -> list[str]:
 class Chunk:
     lines: list[int]  # indices into the script
     text: str
+    lead_in: int = 0  # words of a host lead-in said before the first line, cut out afterwards
 
 
 def make_chunks(lines: list[ScriptLine], words_per_minute: int, max_seconds: float) -> list[Chunk]:
     """Group lines into chunks that Dia2 can render in one call. A new segment always starts
-    a new chunk; inside a segment a chunk is closed before it would run too long."""
+    a new chunk; inside a segment a chunk is closed before it would run too long.
+
+    Dia2 swaps the two voices when a chunk opens with [S2] (the expert prompt is the last
+    thing it heard, so the expert reads as a change of speaker). So a chunk that is too long
+    is closed before its last host line where possible, and a chunk that still opens with
+    the expert gets a short host lead-in, which is cut from the audio afterwards."""
     limit = max_seconds * words_per_minute / 60
+    sizes = [len(spoken_words(x.text)) for x in lines]
     groups: list[list[int]] = []
     count = 0.0
     for i, line in enumerate(lines):
-        n = len(spoken_words(line.text))
+        n = sizes[i]
         new_segment = i > 0 and line.seg_id != lines[i - 1].seg_id
-        if not groups or new_segment or (count + n > limit and groups[-1]):
+        if not groups or new_segment:
             groups.append([])
             count = 0.0
+        elif count + n > limit and groups[-1]:
+            group = groups[-1]
+            hosts = [k for k, j in enumerate(group) if lines[j].speaker == "host" and k > 0]
+            moved: list[int] = []
+            if line.speaker != "host" and hosts:
+                tail = group[hosts[-1] :]
+                if sum(sizes[j] for j in tail) + n <= limit:
+                    moved = tail
+                    del group[hosts[-1] :]
+            groups.append(moved)
+            count = float(sum(sizes[j] for j in moved))
         groups[-1].append(i)
         count += n
-    return [Chunk(lines=g, text=chunk_text([lines[i] for i in g])) for g in groups]
+    chunks = []
+    for g in groups:
+        text = chunk_text([lines[i] for i in g])
+        lead = 0
+        if lines[g[0]].speaker != "host":
+            text = f"{TAG['host']} {LEAD_IN} {text}"
+            lead = len(spoken_words(LEAD_IN))
+        chunks.append(Chunk(lines=g, text=text, lead_in=lead))
+    return chunks
 
 
 def chunk_text(lines: list[ScriptLine]) -> str:
@@ -99,20 +126,22 @@ def chunk_text(lines: list[ScriptLine]) -> str:
     return " ".join(parts)
 
 
-def line_starts(lines: list[ScriptLine], words: list[list], seconds: float) -> list[float]:
-    """Start time of each line in a chunk, from Dia2's word start times. If the word count
-    does not match the text, times are spread by word count instead."""
+def line_starts(lines: list[ScriptLine], words: list[list], seconds: float, skip: int = 0) -> list[float]:
+    """Start time of each line in a chunk, from Dia2's word start times; the first `skip`
+    words are a lead-in. If the word count does not match the text, times are spread by
+    word count instead."""
     counts = [len(spoken_words(x.text)) for x in lines]
     total = sum(counts)
-    if len(words) == total and words:
-        starts, k = [], 0
+    if len(words) == total + skip and words[skip:]:
+        starts, k = [], skip
         for n in counts:
             starts.append(float(words[k][1]) if n else (starts[-1] if starts else 0.0))
             k += n
         return starts
+    begin = seconds * skip / max(total + skip, 1)
     starts, acc = [], 0
     for n in counts:
-        starts.append(seconds * acc / max(total, 1))
+        starts.append(begin + (seconds - begin) * acc / max(total, 1))
         acc += n
     return starts
 

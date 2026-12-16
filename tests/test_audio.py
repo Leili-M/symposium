@@ -110,6 +110,27 @@ def test_dialogue_chunks_follow_segments_and_length():
     chunks = dt.make_chunks(lines, words_per_minute=160, max_seconds=60)  # 160 words per chunk
     assert [c.lines for c in chunks] == [[0, 1], [2], [3]]
     assert chunks[0].text.startswith("[S1] word") and "[S2] word" in chunks[0].text
+    # the expert opens s2, so that chunk gets a host lead-in that is cut out later
+    assert chunks[2].text.startswith("[S1] Mm-hmm. [S2] word") and chunks[2].lead_in == 1
+    assert all(c.text.startswith("[S1]") for c in chunks)
+
+
+def test_long_chunk_closes_before_a_host_line():
+    from symposium.tools import dialogue_tts as dt
+
+    def ln(i, speaker, words):
+        return S.ScriptLine(line_id=f"L{i:03d}", seg_id="s1", speaker=speaker, text=" ".join(["w"] * words))
+
+    lines = [
+        ln(1, "host", 10),
+        ln(2, "expert", 80),
+        ln(3, "host", 10),
+        ln(4, "expert", 40),
+        ln(5, "expert", 60),
+    ]
+    chunks = dt.make_chunks(lines, words_per_minute=160, max_seconds=60)  # 160 words per chunk
+    assert [c.lines for c in chunks] == [[0, 1], [2, 3, 4]]
+    assert all(c.lead_in == 0 and c.text.startswith("[S1]") for c in chunks)
 
 
 def test_chunk_text_tags_only_speaker_changes():
@@ -136,6 +157,8 @@ def test_line_starts_from_word_times_or_by_share():
     words = [["Is", 0.0], ["it", 0.3], ["curved?", 0.6], ["Yes", 1.5], ["it", 1.8], ["is.", 2.0]]
     assert dt.line_starts(lines, words, 3.0) == [0.0, 1.5]
     assert dt.line_starts(lines, words[:4], 3.0) == [0.0, 1.5]  # mismatch: spread by word count
+    lead = [["Mm-hmm.", 0.0]] + [[w, t + 0.5] for w, t in words]
+    assert dt.line_starts(lines, lead, 3.5, skip=1) == [0.5, 2.0]
 
 
 def test_site_exports_player_and_episode(run_dir, tmp_path):
@@ -143,7 +166,7 @@ def test_site_exports_player_and_episode(run_dir, tmp_path):
 
     from symposium.tools import site
 
-    out = site.build([run_dir], tmp_path / "site")
+    out = site.build([run_dir], tmp_path / "site", allow_fake=True)
     assert (out / "index.html").exists() and (out / "player.js").exists()
     index = json.loads((out / "episodes" / "index.json").read_text(encoding="utf-8"))
     assert [e["id"] for e in index["episodes"]] == [run_dir.name]
@@ -152,3 +175,6 @@ def test_site_exports_player_and_episode(run_dir, tmp_path):
     cited = {n for x in ep["lines"] for n in x["cites"]}
     assert cited == {s["n"] for s in ep["sources"]}
     assert (out / "episodes" / run_dir.name / "episode.mp3").exists()
+    # test runs stay out unless asked for, and a rebuild drops episodes from before
+    out = site.build([run_dir], tmp_path / "site")
+    assert not (out / "episodes" / run_dir.name).exists()

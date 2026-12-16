@@ -13,6 +13,18 @@
     return r.json();
   }
 
+  // Load the whole MP3 once and play it from memory, so seeking works on any server,
+  // including simple ones that ignore Range requests.
+  async function whole(url) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) return url;
+      return URL.createObjectURL(await r.blob());
+    } catch {
+      return url;
+    }
+  }
+
   async function library() {
     $("library").hidden = false;
     const list = await getJSON("episodes/index.json");
@@ -46,7 +58,7 @@
     rows.forEach((r) => r.addEventListener("click", () => { audio.currentTime = ep.lines[+r.dataset.i].start + 0.01; audio.play(); }));
 
     const audio = $("audio");
-    audio.src = base + ep.audio;
+    audio.src = await whole(base + ep.audio);
     animate(ep, audio, rows);
   }
 

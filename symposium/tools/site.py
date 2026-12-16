@@ -91,27 +91,31 @@ def episode_data(run_dir: Path) -> dict:
     }
 
 
-def ready(run_dir: Path) -> bool:
+def ready(run_dir: Path, allow_fake: bool = False) -> bool:
     run_dir = Path(run_dir)
     if not (run_dir / "audio" / "episode.mp3").exists() or not path(run_dir, "timings").exists():
         return False
     try:
-        return read_json(path(run_dir, "manifest"), Manifest).status == "ok"
+        m = read_json(path(run_dir, "manifest"), Manifest)
+        return m.status == "ok" and (allow_fake or not m.fake_llm)
     except Exception:
         return False
 
 
-def build(run_dirs: list[Path], out: Path) -> Path:
-    """Copy the player and the given runs into OUT. Runs without audio are skipped."""
+def build(run_dirs: list[Path], out: Path, allow_fake: bool = False) -> Path:
+    """Copy the player and the given runs into OUT. Runs without audio, failed runs and
+    test runs made without a real model are skipped. Episodes from an earlier build are
+    removed, so OUT holds exactly the runs given."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(out / "episodes", ignore_errors=True)
     for f in PLAYER.iterdir():
         if f.is_file():
             shutil.copy2(f, out / f.name)
     (out / ".nojekyll").write_text("", encoding="utf-8")  # serve files as they are on Pages
     listing = []
     for run in run_dirs:
-        if not ready(run):
+        if not ready(run, allow_fake):
             continue
         data = episode_data(run)
         target = out / "episodes" / run.name

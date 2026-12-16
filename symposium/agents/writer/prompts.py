@@ -7,10 +7,12 @@ SYSTEM = (
     "one person cutting in or finishing the other's thought, and quick reactions from the "
     "listener ('Mm-hm', 'Right', 'Wait, really?'). No lists or markdown, no stage directions. "
     "You never add facts that are not in the expert's raw turns, and every line that states "
-    "a fact keeps the note ids of the raw turn it came from. The host states no facts and "
-    "never refers to something as said earlier unless it was. The host asks the questions; "
-    "the expert never asks a question and then answers it. Say each point once: no line "
-    "repeats an earlier one, nobody says a point goes beyond the episode and then explains it, "
+    "a fact keeps the note ids of the raw turn it came from. The host states no facts, brings "
+    "in no technical term before the expert has used it, and never refers to something as "
+    "said earlier unless it was. The host asks the questions; the expert never asks a "
+    "question, not even a rhetorical one, and then answers it. Say each point once: no line "
+    "repeats or rephrases an earlier one, a segment does not end by summing up what it just "
+    "said, nobody says a point goes beyond the episode and then explains it, "
     "and 'Exactly' only answers a line the expert agrees with. Nobody on air has a name, and "
     "nobody mentions notes, sources or ids."
 )
@@ -27,8 +29,9 @@ SPONTANEOUS = (
 )
 
 DELIVERY_HELP = (
-    "Keep every line under about 40 words: split a long explanation into several expert "
-    "lines with short host reactions or questions in between. "
+    "Keep every line under about 30 words, and most expert lines between 8 and 25: split a "
+    "long explanation into several expert lines with short host reactions or questions in "
+    "between. "
     "Each line has a delivery. 'turn': a normal turn. 'interrupt': the speaker cuts in before "
     "the other has finished, so the previous line must stop mid-sentence and end with '—' "
     "(the cut-off words must not carry a fact; the speaker may pick up the thought later "

@@ -17,19 +17,20 @@ check with revisions, natural two-speaker audio, show notes and an animated web 
 |---|---|
 | Research, dialogue, script, fact check, Producer (Phases 1 to 4) | done, gates passed |
 | Loudness -16 LUFS with true-peak limiter, show notes | done, measured on the laptop |
-| Natural dialogue: spontaneous Writer + Dia2 voice engine | done; first full Dia2 episode was rendering at handoff time |
+| Natural dialogue: spontaneous Writer + Dia2 voice engine | done; first full Dia2 episode made (7:19), owner has not judged it yet |
 | One folder per agent, single-agent reruns, README refresh | done |
-| Animated web player + `symposium site` | done (checked with a fake episode in a headless browser) |
+| Animated web player + `symposium site` | done, checked in a browser with the real Dia2 episode |
 | Public hosting | waiting for the owner's choice (see Open decisions) |
 | Django app | planned, after evaluation |
 | Phase 6 evaluation | not started |
 | Phase 7 report, pptx, fresh-clone test | not started |
 
 ## Next steps, in order
-1. Gate 5 with Dia2 on the laptop: `symposium make "Black holes"` (VPN on, laptop on
-   power). Check the printed length (about 8 min) and loudness (about -16 LUFS), listen,
-   then `symposium site` and `python -m http.server -d site` to see it in the player
-   (mouths must move with the right speaker). Ask the owner how it sounds.
+1. On the laptop, pull and make a new Dia2 episode to check the fixes of 16 Dec evening:
+   no swapped voices (every chunk opens with the host), shorter and less formal expert
+   lines with no repeats, seeking in the player. `symposium site runs/<folder>` then
+   `python -m http.server -d site`. Ask the owner how it sounds next to the sample they
+   liked (`dia2\test\natural.txt` on the laptop, outside the repo).
 2. Public page: after the owner chooses, publish `site/` (GitHub Pages from a `gh-pages`
    branch or `docs/`-style folder, or Django on Render). Only finished episodes go online;
    new episodes need the university VPN and a GPU, so they are made on the laptop.
@@ -52,6 +53,20 @@ check with revisions, natural two-speaker audio, show notes and an animated web 
 - Own voice: one speaker or both; recording not yet provided.
 
 ## Done this session (16 Dec), most recent first
+- Fixes after the first full Dia2 episode (run D-11: 7:19, -16.4 LUFS, true peak -1.8 dB,
+  support 0.714 -> 0.984 -> 1.0 over 63 claims, 28 min on the laptop):
+  - Dia2 swapped the two voices in chunks whose text opened with the expert ([S2]); 4 of 4
+    such chunks were swapped, 0 of the others. Chunks now close before a host line where
+    possible, and a chunk that must open with the expert gets a short host lead-in
+    ("Mm-hmm.") that is cut from the audio by its word time. Every chunk opens with [S1].
+  - Seeking in the player failed on servers without Range support (`python -m
+    http.server`); the player now loads the whole MP3 and plays it from memory.
+  - `symposium site` needs the run folders to publish (or `--all`), skips test runs made
+    without a real model and removes episodes from an earlier build.
+  - The Writer was still more formal than the sample the owner liked: expert lines are now
+    split above 32 words (was 45) into even pieces, the prompt asks for 8 to 25 words, no
+    rhetorical questions from the expert, no repeated or summed-up points, and no
+    technical term from the host before the expert uses it.
 - Animated web player (`web/player/`): two original cartoon hosts (SVG) facing each other
   at microphones; the speaker's mouth follows the audio level (Web Audio analyser), with
   head movement and blinking; the script scrolls along with a source number on every
@@ -94,10 +109,10 @@ check with revisions, natural two-speaker audio, show notes and an animated web 
 - Phases 0 and 1: Lehmus model table, voices chosen, walking skeleton with fake LLM.
 
 ## The laptop (where real runs happen)
-- Windows, repo at C:\Users\LeiliM\Documents\symposium, `.venv` with Python 3.12.
+- Windows, repo at the owner's Documents\symposium, `.venv` with Python 3.12.
 - `.env` (git-ignored) holds LEHMUS_API_KEY, LEHMUS_BASE_URL and
-  SYMPOSIUM_DIA2_DIR=C:\Users\LeiliM\Documents\dia2. Never print or commit it.
-- Dia2 in C:\Users\LeiliM\Documents\dia2 (9.4 GB, Python 3.13 env in `.venv`, weights in
+  SYMPOSIUM_DIA2_DIR (the Dia2 folder). Never print or commit it.
+- Dia2 in Documents\dia2 next to the repo (9.4 GB, Python 3.13 env in `.venv`, weights in
   `.hf`), outside the repo.
 - Lehmus needs the university VPN (OpenVPN Connect). Windows Modern Standby drops the VPN
   mid-run, so keep the laptop on power with the lid open during runs.
@@ -115,13 +130,13 @@ check with revisions, natural two-speaker audio, show notes and an animated web 
 - `make` is not installed on Windows by default; use the commands below.
 
 ## Commands
-- python -m pytest -q                                   # 72 offline tests
+- python -m pytest -q                                   # offline tests
 - symposium make "Black holes" --fake-llm               # offline episode in runs/
 - symposium make "Black holes"                          # real episode: MP3, script, show notes (VPN)
 - symposium review "Large language models"              # real run without audio, support per round
 - symposium agent factchecker runs/<folder>             # one agent again on a copy of a run
 - symposium status runs/<folder>                        # step table of a run
-- symposium site                                        # website with the animated player in site/
+- symposium site runs/<folder> [...]                    # website with the animated player in site/ (or --all)
 - python -m http.server -d site                         # preview it at http://localhost:8000
 - symposium llm-test                                    # one real call (VPN)
 - python scripts/check_lehmus.py                        # Lehmus pass/fail table (VPN)

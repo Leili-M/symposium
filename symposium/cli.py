@@ -159,8 +159,9 @@ def agent(
 
 @app.command()
 def site(
-    runs: list[Path] = typer.Argument(None, help="Run folders to publish (default: every finished run)"),
+    runs: list[Path] = typer.Argument(None, help="Run folders to publish"),
     out: Path = typer.Option(Path("site"), "--out", help="Where to write the website"),
+    every: bool = typer.Option(False, "--all", help="Publish every finished run under runs/"),
 ) -> None:
     """Build the static website (animated player + episodes) for GitHub Pages."""
     from symposium.pipeline import RUNS_DIR
@@ -168,8 +169,11 @@ def site(
 
     if runs:
         chosen = list(runs)
-    else:
+    elif every:
         chosen = sorted(p for p in RUNS_DIR.iterdir() if p.is_dir()) if RUNS_DIR.exists() else []
+    else:
+        typer.echo("Name the run folders to publish, or pass --all.")
+        raise typer.Exit(1)
     target = website.build(chosen, out)
     count = len(list((target / "episodes").glob("*/episode.json")))
     typer.echo(f"Website with {count} episode(s) in {target}. Preview: python -m http.server -d {target}")
