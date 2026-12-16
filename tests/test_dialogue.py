@@ -230,3 +230,18 @@ def test_fix_delivery_drops_deliveries_that_do_not_fit():
     ]
     out = writer.fix_delivery(lines)
     assert [x.delivery for x in out] == ["turn", "turn", "backchannel", "interrupt", "turn"]
+
+
+def test_long_expert_lines_are_split_with_a_backchannel():
+    long = " ".join(["Black holes form when massive stars collapse at the end of their lives."] * 6)
+    lines = [
+        writer.WLine(speaker="host", text="How do they form?"),
+        writer.WLine(speaker="expert", text=long, note_ids=["n001"]),
+    ]
+    out = writer.split_long(lines)
+    experts = [x for x in out if x.speaker == "expert"]
+    assert len(experts) >= 2 and all(len(x.text.split()) <= writer.MAX_TURN_WORDS for x in experts)
+    assert all(x.note_ids == ["n001"] for x in experts)
+    assert out[2].delivery == "backchannel" and out[2].speaker == "host"
+    assert " ".join(x.text for x in experts) == long
+    assert writer.fix_delivery(out)[2].delivery == "backchannel"

@@ -43,7 +43,7 @@ class VoicesCfg(BaseModel):
 
 class AudioCfg(BaseModel):
     target_lufs: float = -16
-    words_per_minute: int = 135
+    words_per_minute: int = 160
 
 
 class ModelsCfg(BaseModel):

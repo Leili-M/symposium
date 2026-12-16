@@ -61,14 +61,17 @@ SYSTEM = (
 )
 
 DELIVERY_HELP = (
+    "Keep every line under about 40 words: split a long explanation into several expert "
+    "lines with short host reactions or questions in between. "
     "Each line has a delivery. 'turn': a normal turn. 'interrupt': the speaker cuts in before "
     "the other has finished; end the previous line mid-thought with '—'. 'backchannel': one "
     "to three words from the listener ('Mm-hm.', 'Right.', 'Yeah.', 'Huh.'), heard quietly "
-    "under the previous line; the other speaker may then carry on. In each segment use two "
-    "or three backchannels and one or two interruptions, where they feel natural; keep most "
-    "lines as turns."
+    "under the previous line; the other speaker may then carry on. Every segment must have at "
+    "least two backchannels and at least one interruption."
 )
 MAX_BACKCHANNEL_WORDS = 4
+MAX_TURN_WORDS = 45  # a longer expert line is split, with a listener backchannel between
+BACKCHANNELS = ["Mm-hm.", "Right.", "Yeah.", "Okay.", "Huh.", "Mm.", "Sure."]
 
 
 class WLine(BaseModel):
@@ -136,7 +139,59 @@ def write_segment(
         '"note_ids": [str], "delivery": "turn"|"interrupt"|"backchannel"}]}'
     )
     seg = llm.json("writer", prompt, schema=WSegment, system=SYSTEM, temperature=0.5, fake=fake)
-    return fix_lines(seg.lines, turns)
+    lines = fix_delivery(fix_lines(seg.lines, turns))
+    if not llm.fake and not lively(lines):
+        again = (
+            prompt + "\nYour last version read like turns being read out. Rewrite it so it sounds like a "
+            "real conversation: at least two backchannels, at least one interruption (the line "
+            "before it ends with '—'), and no line over 40 words.\n"
+            "Last version:\n" + "\n".join(f"{x.speaker.upper()} [{x.delivery}]: {x.text}" for x in lines)
+        )
+        seg = llm.json("writer", again, schema=WSegment, system=SYSTEM, temperature=0.6, fake=fake)
+        retry = fix_delivery(fix_lines(seg.lines, turns))
+        if lively(retry) or score(retry) > score(lines):
+            lines = retry
+    return split_long(lines)
+
+
+def score(lines: list[WLine]) -> int:
+    return sum(x.delivery != "turn" for x in lines)
+
+
+def lively(lines: list[WLine]) -> bool:
+    backs = sum(x.delivery == "backchannel" for x in lines)
+    cuts = sum(x.delivery == "interrupt" for x in lines)
+    return backs >= 2 and cuts >= 1
+
+
+def split_long(lines: list[WLine]) -> list[WLine]:
+    """Split an expert line over MAX_TURN_WORDS at a sentence boundary near its middle and
+    put a short listener backchannel between the halves, so nobody talks for half a minute
+    without a sound from the other side. Both halves keep the line's note ids."""
+    out: list[WLine] = []
+    for line in lines:
+        parts = [line]
+        while parts[-1].speaker == "expert" and len(parts[-1].text.split()) > MAX_TURN_WORDS:
+            sents = _sentences(parts[-1].text)
+            if len(sents) < 2:
+                break
+            half = len(parts[-1].text.split()) / 2
+            acc, cut = 0, 1
+            for i, sent in enumerate(sents[:-1], 1):
+                acc += len(sent.split())
+                cut = i
+                if acc >= half:
+                    break
+            first, rest = " ".join(sents[:cut]), " ".join(sents[cut:])
+            tail = parts.pop()
+            reaction = BACKCHANNELS[(len(out) + len(parts)) % len(BACKCHANNELS)]
+            parts += [
+                tail.model_copy(update={"text": first}),
+                WLine(speaker="host", text=reaction, style="neutral", delivery="backchannel"),
+                tail.model_copy(update={"text": rest, "delivery": "turn"}),
+            ]
+        out += parts
+    return out
 
 
 def fix_lines(lines: list[WLine], turns: list[DialogueTurn]) -> list[WLine]:

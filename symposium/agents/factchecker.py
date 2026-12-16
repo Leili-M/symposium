@@ -70,8 +70,10 @@ def extract_claims(lines: list[ScriptLine], llm: LLM) -> list[ExtractedClaim]:
     listing = "\n".join(f"{x.line_id} {x.speaker.upper()}: {x.text}" for x in lines)
     prompt = (
         "List every checkable factual claim in these podcast lines, one short self-contained "
-        "sentence each, with the line id it comes from. Include claims made by the host. Skip "
-        "questions, greetings, reactions, opinions, and statements that something is unknown.\n"
+        "sentence each, with the line id it comes from. Include claims made by the host, also "
+        'facts a host question takes for granted ("warping spacetime with a laser?" claims '
+        "that a laser warps spacetime). Skip open questions, greetings, reactions, opinions, "
+        "and statements that something is unknown.\n"
         f"{listing}\n"
         'JSON shape: {"claims": [{"line_id": str, "claim": str}]}'
     )
