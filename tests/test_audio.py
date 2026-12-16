@@ -70,7 +70,7 @@ def _line(i, speaker, delivery="turn", pause=300):
 
 
 def test_place_overlaps_interruptions_and_backchannels():
-    from symposium.agents.voice.agent import INTERRUPT_MS, place
+    from symposium.agents.voice.agent import INTERRUPT_GAP_MS, place
 
     lines = [
         _line(1, "host"),
@@ -80,11 +80,13 @@ def test_place_overlaps_interruptions_and_backchannels():
         _line(5, "expert"),
     ]
     n = RATE  # every clip one second
-    starts = place(lines, [n, 2 * n, n // 4, n, n], RATE)
+    starts = place(lines, [n, 2 * n, n // 4, n, n], RATE, overlap_ms=350)
     pause = int(RATE * 0.3)
     assert starts[1] == n + pause  # a normal turn waits for the pause
     assert starts[1] < starts[2] < starts[1] + 2 * n  # the backchannel sits under the expert line
-    assert starts[3] == starts[1] + 2 * n - int(RATE * INTERRUPT_MS / 1000)  # cuts in before it ends
+    assert starts[3] == starts[1] + 2 * n - int(RATE * 0.35)  # cuts in before it ends
+    plain = place(lines, [n, 2 * n, n // 4, n, n], RATE)
+    assert plain[3] == plain[1] + 2 * n + int(RATE * INTERRUPT_GAP_MS / 1000)  # no overlap, no pause
     assert starts[4] == starts[3] + n + pause  # the backchannel did not move the timeline
 
 

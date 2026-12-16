@@ -21,3 +21,4 @@ voices:
 audio:
   target_lufs: -16
   words_per_minute: 160     # measured with Kokoro after trimming clip padding (Dec 16 runs)
+  interrupt_overlap_ms: 0   # Kokoro reads each line alone, so overlaps sounded like two clips at once

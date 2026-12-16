@@ -44,6 +44,7 @@ class VoicesCfg(BaseModel):
 class AudioCfg(BaseModel):
     target_lufs: float = -16
     words_per_minute: int = 160
+    interrupt_overlap_ms: int = 0  # >0 lets an interruption start before the other line ends
 
 
 class ModelsCfg(BaseModel):

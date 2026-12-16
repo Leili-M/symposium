@@ -27,12 +27,13 @@ def pick_engine(cfg: Config):
 
 
 BACKCHANNEL_DB = -7.0  # a listener's "mm-hm" sits under the speaker, not on top
-INTERRUPT_MS = 350  # how far an interruption starts before the other line ends
+INTERRUPT_GAP_MS = 60  # with no overlap, an interruption follows almost at once
 
 
-def place(lines: list[ScriptLine], lengths: list[int], rate: int) -> list[int]:
+def place(lines: list[ScriptLine], lengths: list[int], rate: int, overlap_ms: int = 0) -> list[int]:
     """Start sample of every line. A turn follows the previous turn and its pause; an
-    interruption starts INTERRUPT_MS before the line it cuts into ends; a backchannel sits
+    interruption starts OVERLAP_MS before the line it cuts into ends (or a moment after it
+    when OVERLAP_MS is 0, with no pause); a backchannel sits
     about 60% into the line it reacts to and does not move the timeline."""
     starts: list[int] = []
     cursor = 0
@@ -44,8 +45,10 @@ def place(lines: list[ScriptLine], lengths: list[int], rate: int) -> list[int]:
             continue
         if line.delivery == "interrupt" and prev is not None:
             p_start, p_len = prev
-            overlap = min(int(rate * INTERRUPT_MS / 1000), p_len // 3)
-            st = p_start + p_len - overlap
+            if overlap_ms > 0:
+                st = p_start + p_len - min(int(rate * overlap_ms / 1000), p_len // 3)
+            else:
+                st = p_start + p_len + int(rate * INTERRUPT_GAP_MS / 1000)
         else:
             st = cursor
         starts.append(st)
@@ -74,7 +77,7 @@ def run(run_dir: Path, cfg: Config, llm: LLM) -> StepResult:
     gains = audio.match_speakers(by_speaker, rate, target)
     clips = [audio.gain_db(c, gains[line.speaker]) for line, c in zip(lines, clips, strict=True)]
 
-    starts = place(lines, [len(c) for c in clips], rate)
+    starts = place(lines, [len(c) for c in clips], rate, cfg.audio.interrupt_overlap_ms)
     end = max((st + len(c) for st, c in zip(starts, clips, strict=True)), default=0)
     episode = np.zeros(end + int(rate * lines[-1].pause_after_ms / 1000) if lines else 0, dtype=np.float32)
     for line, st, clip in zip(lines, starts, clips, strict=True):
