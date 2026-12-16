@@ -12,10 +12,10 @@ claim, and show notes.
 
 ## How it works
 
-The Producer is a supervisor agent: it calls the other agents through tools and decides
-the next step from the results so far (for example, revise the script or research a gap
-first). Inside that loop the stages run in order, segments are written and checked in
-parallel, and the Writer and Fact-Checker form a maker–checker loop. See
+Symposium uses supervisor orchestration: a Producer agent calls specialist agents as
+tools and decides the next step from their results (for example, revise the script or
+research a gap first). Inside that loop the stages run in order, segments are written
+and checked in parallel, and the Fact-Checker sends flagged lines back to the Writer. See
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the diagram and how each part maps to
 the orchestration patterns.
 
@@ -65,8 +65,10 @@ python scripts/voice_test.py                # writes samples/voices.wav and prin
 ## Usage
 
 ```bash
-symposium make "Black holes"                # full episode (from Phase 5)
-symposium make "Black holes" --fake-llm     # offline run with canned answers (from Phase 1)
+symposium make "Black holes"                # full episode: MP3, script and show notes (VPN on)
+symposium make "Black holes" --fake-llm     # offline run with canned answers and beeps
+symposium review "Black holes"              # the same without audio, prints support per round
+symposium status runs/<run folder>          # every step of a run
 ```
 
 ## Licence

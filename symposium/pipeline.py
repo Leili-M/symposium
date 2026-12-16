@@ -133,6 +133,9 @@ def make_episode(
         summary = producer.produce(p, topic, voice=voice)
         manifest.producer_summary = summary
         log(f"  producer: {summary}")
+        from symposium.tools import shownotes
+
+        p.step("show_notes", shownotes.run)
     except Exception:
         manifest.status = "failed"
         p.save()

@@ -7,11 +7,11 @@ Schema version: 1
 Read this first, then docs/PLAN.md, docs/ARCHITECTURE.md, docs/CONTRACTS.md and docs/DECISIONS.md.
 
 ## Phase 5 steps
-- [ ] tools/tts.py (Kokoro per line, exists), tools/audio.py: pauses, join, loudness to about
-      -16 LUFS, MP3
-- [ ] Voice agent writing audio/episode.mp3 and audio/timings.json (exists; add loudness)
-- [ ] Show notes: Markdown with segment titles and the source list
-- [ ] `make demo` runs a real episode end to end
+- [x] tools/tts.py (Kokoro per line), tools/audio.py: pauses, join, per-voice levelling,
+      loudness to -16 LUFS, peak limiter, MP3
+- [x] Voice agent writing audio/episode.mp3 and audio/timings.json (with length and loudness)
+- [x] Show notes: show_notes.md with segment titles, start times, cited sources, fact check
+- [ ] Gate 5: `symposium make "Black holes"` on the laptop (VPN on), about 8 minutes, listened to
 
 ## Done this session
 - Phase 4: strict Fact-Checker (every line, claim splitting, per-claim note search, batched
@@ -50,22 +50,19 @@ Read this first, then docs/PLAN.md, docs/ARCHITECTURE.md, docs/CONTRACTS.md and 
   Kokoro in real runs).
 
 ## Next step
-- Phase 2, Researcher: symposium/tools/search.py (Wikipedia search and sections, arXiv
-  search, cached), perspective discovery, question-answer rounds writing notes.jsonl, and
-  the outline. Replace stub_notes() in symposium/agents/researcher.py.
+- Run Gate 5 on the laptop: `symposium make "Black holes"` (VPN on, laptop on power so it
+  does not sleep). Check the printed length (about 8 min) and loudness (about -16 LUFS),
+  open show_notes.md, and listen to audio/episode.mp3.
+- Then Phase 6 (evaluation): Real-Pod topics, baselines B0/B1, ablations, metrics.
 
 ## Open problems
 - Part of the support gain can come from deleting content; watch revised answers.
 - Fact-checking took 55 to 75% of a run's time before the parallel change; re-measure.
-- When the Producer becomes an Agent Framework agent (Phase 4), pass
-  `default_options={"store": False}` to the agent too, or Lehmus returns 501 after tool calls.
-- First real episode (Qwen/Gemma + Kokoro) ran without errors: 21 LLM calls, 2 min 36 s of
-  audio, about 2.5 min wall time. With stub notes the expert mostly says the notes do not
-  cover the question, which is expected until Phase 2.
-- Fact-Checker counts "we don't know" lines as supported (support rate 1.0 with no real
-  claims). Such lines must be `not_factual` and left out of the rate (fix in Phase 4).
-- The expert says "The provided notes..." on air; it should say naturally that this is
-  not known (fix in Phase 3 prompts).
+- The Producer agent needs `default_options={"store": False}`, or Lehmus returns 501 after
+  tool calls (done).
+- When the notes do not cover a host question, the expert now says it goes beyond the
+  episode; extra research does not always find the missing point.
+- Windows Modern Standby drops the VPN mid-run; keep the laptop on power during runs.
 - GPT OSS 120B and Gemma4 26B MoE return 404 "not found or not ready" on Lehmus. Re-run
   `python scripts/check_lehmus.py` later.
 - `make` is not installed on Windows by default; use the commands below directly.
@@ -74,6 +71,8 @@ Read this first, then docs/PLAN.md, docs/ARCHITECTURE.md, docs/CONTRACTS.md and 
 ## Commands
 - python -m pytest -q                                   # tests
 - symposium make "Black holes" --fake-llm               # offline episode in runs/
+- symposium make "Black holes"                          # real episode: MP3 + show notes (VPN)
+- symposium review "Large language models"              # real run without audio, support per round
 - symposium status runs/<folder>                        # step table of a run
 - symposium llm-test                                    # one real call (VPN)
 - python scripts/check_lehmus.py                        # Lehmus pass/fail table (VPN)

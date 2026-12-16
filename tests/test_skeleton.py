@@ -1,4 +1,4 @@
-"""The walking skeleton: an offline run produces all eight contract files and audio."""
+"""The walking skeleton: an offline run produces all contract files and audio."""
 
 import pytest
 
@@ -41,6 +41,7 @@ def test_review_loop_rejects_then_passes(run_dir):
         "revise_1",
         "factcheck_2",
         "voice",
+        "show_notes",
     ]
     assert m.step("factcheck_1").status == "retry"
     check = S.read_json(run_dir / "factcheck.json", S.FactCheck)

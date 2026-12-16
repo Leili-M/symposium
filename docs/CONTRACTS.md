@@ -19,7 +19,8 @@ a broken handoff fails at the boundary instead of somewhere downstream.
 | `dialogue_raw.jsonl` | `DialogueTurn` per line | Host and Expert (one dialogue step, turn by turn) | Writer | Unpolished turns per segment |
 | `script.jsonl` | `ScriptLine` per line | Writer | Fact-Checker, Voice, Animator | Final lines with speaker, style, sources |
 | `factcheck.json` | `FactCheck` | Fact-Checker | Producer, Writer | Verdict per claim and revision requests (latest round) |
-| `audio/timings.json` | `Timings` | Voice | Animator, eval | Start and end time of every line |
+| `audio/timings.json` | `Timings` | Voice | Animator, eval | Start and end time of every line, length, loudness |
+| `show_notes.md` | Markdown | show notes step | listener | Title, segments with start times, cited sources, fact-check result |
 | `manifest.json` | `Manifest` | Producer | eval, `symposium status` | System id, models, config, status of each step, costs |
 
 Each fact-check round is also kept as `factcheck_rounds/round_<n>.json` (same `FactCheck`
@@ -108,6 +109,9 @@ Audio files: `audio/lines/<line_id>.wav` (one per line) and `audio/episode.mp3`
 | `sample_rate` | int | 24000 |
 | `voices` | dict | `{"host": "af_sarah", "expert": "am_michael"}` |
 | `lines[]` | `line_id`, `speaker`, `start_s`, `end_s`, `file` | Times in seconds from the episode start |
+| `duration_s` | float or null | Length of the finished episode |
+| `loudness_lufs` | float or null | Integrated loudness of the finished episode (target `audio.target_lufs`) |
+| `speaker_gain_db` | dict | Gain applied to each voice so both are equally loud |
 
 ### `manifest.json` (Manifest, StepRecord)
 
@@ -125,7 +129,7 @@ Audio files: `audio/lines/<line_id>.wav` (one per line) and `audio/episode.mp3`
 
 Step names in order: `brief`, `research`, `dialogue`, `write`, then
 `factcheck_1`, `revise_1`, `factcheck_2`, ... while the check fails (at most
-`factcheck.max_rounds` revisions), then `voice`. The Producer agent may add one
+`factcheck.max_rounds` revisions), then `voice`, then `show_notes`. The Producer agent may add one
 `research_extra_1` step (more notes on a gap) before a revision.
 
 ## Fixed vocabularies

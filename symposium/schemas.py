@@ -151,6 +151,9 @@ class Timings(Contract):
     sample_rate: int
     voices: dict[str, str]
     lines: list[LineTiming]
+    duration_s: float | None = None
+    loudness_lufs: float | None = None
+    speaker_gain_db: dict[str, float] = Field(default_factory=dict)
 
 
 # manifest.json ------------------------------------------------------------------------
@@ -215,6 +218,7 @@ FILES = {
     "script": "script.jsonl",
     "factcheck": "factcheck.json",
     "timings": "audio/timings.json",
+    "show_notes": "show_notes.md",
     "manifest": "manifest.json",
 }
 

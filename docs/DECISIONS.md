@@ -146,10 +146,17 @@ and samples/voices.wav plays two distinct voices.
 
 ## 2026-12-16: Orchestration pattern named and documented
 
-- The course asks for a multi-agent orchestration pattern from Lecture 4. Symposium uses supervisor orchestration with dynamic planning (the Producer), with sequential stages, concurrent per-segment workers, Host/Expert turn-taking and a Writer/Fact-Checker maker–checker loop inside it. Written up in docs/ARCHITECTURE.md with the diagram and the code locations; the README links to it.
+- The course asks for a multi-agent orchestration pattern from Lecture 4. Symposium uses supervisor orchestration (the Producer), with sequential stages and concurrent per-segment workers inside it, and Reflection (Writer and Fact-Checker) as an agent design pattern. Group chat and Magentic are not claimed: the Host/Expert exchange is a fixed two-agent turn-taking, and the Producer chooses among a fixed set of guarded tools. Written up in docs/ARCHITECTURE.md with the diagram and the code locations; the README links to it.
 
 ## 2026-12-16: Phase 4 rerun and failure-path fixes
 
 - Rerun of Large language models on 2da3102: support 70% -> 90% -> 97%, the segment-4 question is kept, host and expert alternate, extra-research notes cited three times.
 - A run interrupted by sleep and a lost VPN showed two bugs. If the check after the last revision failed, the fallback did not check again and the run was marked ok; the fixed-order fallback now re-checks an unchecked revision, and a second failure fails the run. `symposium review` crashed on a failed check with no support rate; it now skips it and counts the run as failed.
 - Keep the laptop on power during long runs: Windows Modern Standby drops the VPN.
+
+## 2026-12-16: Voice output and show notes
+
+- Loudness: each voice is measured over all its lines (ITU-R BS.1770, pyloudnorm) and brought to the target level, so host and expert are equally loud; then the whole episode is normalised to -16 LUFS (the usual podcast level) and a simple peak limiter keeps peaks under -1 dBFS. Per-line WAVs are cut from the finished episode so they match what is heard.
+- `audio/timings.json` now records `duration_s`, `loudness_lufs` and `speaker_gain_db`.
+- Show notes (`show_notes.md`) are built without an LLM from the outline, the script, the notes, the timings and the last fact check: title, hook, segments with start times, every cited source in order of first citation, and the support rate. A new `show_notes` step runs after the Producer finishes, also for runs without audio.
+- `symposium make` prints the length, loudness, final support rate and the output paths.

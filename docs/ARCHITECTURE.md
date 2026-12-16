@@ -1,10 +1,11 @@
 # Architecture and orchestration pattern
 
-Symposium uses **supervisor orchestration with dynamic planning**. The Producer agent is
-the supervisor, and the other agents are workers it calls through tools. Inside that
-loop the system also uses sequential stages, concurrent workers and a maker–checker
-loop. The terms follow AI Engineering 2026, Lecture 4 ("Multi-agent orchestration
-patterns") and the Microsoft guide to AI agent orchestration patterns.
+Symposium uses **supervisor orchestration**: a Producer agent calls specialist agents as
+tools and decides the next step from their results. Inside that loop the stages run in
+sequence, segments are processed concurrently, and the Writer and the Fact-Checker form a
+reflection loop. The terms follow AI Engineering 2026, Lecture 4 (agent design patterns
+and multi-agent orchestration patterns) and the Microsoft guide to AI agent
+orchestration patterns.
 
 ## Overview
 
@@ -32,12 +33,15 @@ flowchart TD
 
 | Pattern (Lecture 4) | Where it is used | Code |
 |---|---|---|
-| Supervisor / hierarchical | The Producer is a Microsoft Agent Framework agent with seven tools (`run_research`, `add_research`, `write_dialogue`, `write_script`, `check_facts`, `revise_script`, `render_audio`). The model decides which tool to call next from the results so far. | `symposium/agents/producer.py` |
-| Dynamic planning (Magentic-style) | The plan changes during the run: after a fact check the Producer chooses between revising the script, researching a gap first, or accepting it. In the Gate 4 runs it added research for two of three topics and not for the third. | `EpisodeTools`, `INSTRUCTIONS` |
-| Sequential | Each stage builds on the previous one: research, then dialogue, then script, then fact check, then audio. The tools refuse calls out of order. | `EpisodeTools._need` |
-| Concurrent | The Writer writes the four segments in parallel, and the Fact-Checker checks them in parallel. Fact checking fell from 404 s to 139 s for one episode. | `writer.write_script`, `factchecker.run` |
-| Group chat (turn-taking) | The Host and the Expert build the dialogue turn by turn. The Host asks and links segments; the Expert answers only from the notes. | `agents/host.py`, `agents/expert.py` |
-| Maker–checker (reflection) | The Writer makes the script; the Fact-Checker, on a different model, checks every claim and sends revision requests back. At most two revision rounds. | `factchecker.py`, `writer.revise` |
+| **Supervisor / hierarchical** (main pattern) | The Producer is a Microsoft Agent Framework agent with seven tools (`run_research`, `add_research`, `write_dialogue`, `write_script`, `check_facts`, `revise_script`, `render_audio`). After each result the model chooses the next tool: after a failed fact check it can revise the script, research a gap first, or accept it. In the Gate 4 runs it added research for two of three topics and not for the third. | `symposium/agents/producer.py` |
+| Sequential (inside the supervisor) | Each stage builds on the previous one: research, then dialogue, then script, then fact check, then audio. The tools refuse calls out of order. | `EpisodeTools._need` |
+| Concurrent (inside the supervisor) | The Writer writes the four segments in parallel, and the Fact-Checker checks them in parallel. Fact checking fell from 404 s to 139 s for one episode. | `writer.write_script`, `factchecker.run` |
+| Reflection (agent design pattern) | The Writer's script is checked claim by claim by the Fact-Checker, on a different model, and the flagged lines go back to the Writer. At most two rounds. | `factchecker.py`, `writer.revise` |
+| Tool use (agent design pattern) | The Producer calls its seven tools; the Researcher calls Wikipedia, arXiv, embeddings and the reranker; the Voice agent calls the TTS. | `symposium/tools/` |
+
+The Host and the Expert build the dialogue turn by turn (the Host asks, the Expert
+answers from the notes). This is a fixed two-agent exchange inside the dialogue stage,
+not a separate orchestration pattern.
 
 ## Agents
 

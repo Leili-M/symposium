@@ -23,10 +23,28 @@ def make(
     from symposium.pipeline import make_episode
 
     try:
-        make_episode(topic, system=system, fake_llm=fake_llm, runs_dir=runs_dir)
+        run_dir = make_episode(topic, system=system, fake_llm=fake_llm, runs_dir=runs_dir)
     except Exception as e:  # the pipeline already printed the traceback
         typer.echo(f"Failed: {type(e).__name__}: {e}", err=True)
         raise typer.Exit(code=1) from e
+    _episode_summary(run_dir)
+
+
+def _episode_summary(run_dir: Path) -> None:
+    """What Gate 5 asks for: length, loudness, final support rate and where the files are."""
+    from symposium.schemas import FactCheck, Timings, read_json
+
+    t_path, f_path = run_dir / "audio" / "timings.json", run_dir / "factcheck.json"
+    if t_path.exists():
+        t = read_json(t_path, Timings)
+        m, s = divmod(round(t.duration_s or 0), 60)
+        typer.echo(f"Length {m}:{s:02d}, loudness {t.loudness_lufs} LUFS, voice gain {t.speaker_gain_db}")
+    if f_path.exists():
+        fc = read_json(f_path, FactCheck)
+        typer.echo(f"Fact check round {fc.round}: {fc.support_rate:.0%} of {len(fc.claims)} claims supported")
+    for name in ("audio/episode.mp3", "audio/episode.wav", "show_notes.md", "script.jsonl"):
+        if (run_dir / name).exists():
+            typer.echo(f"  {run_dir / name}")
 
 
 @app.command()

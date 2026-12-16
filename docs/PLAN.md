@@ -228,9 +228,9 @@ Each phase lists its steps as tasks to tick, then its gate. Tick steps here or i
 
 ### Phase 5: Voice and end-to-end (Dec 18, afternoon)
 
-- [ ] `tools/tts.py` (Kokoro per line), `tools/audio.py` (pauses, join, loudness to about −16 LUFS, MP3)
-- [ ] Voice agent writing `audio/episode.mp3` and `audio/timings.json`
-- [ ] Show notes: Markdown with segment titles and the source list
+- [x] `tools/tts.py` (Kokoro per line), `tools/audio.py` (pauses, join, loudness to about −16 LUFS, MP3)
+- [x] Voice agent writing `audio/episode.mp3` and `audio/timings.json`
+- [x] Show notes: Markdown with segment titles and the source list
 - [ ] `make demo` runs a real episode end to end
 
 **Gate 5:** `symposium make "Black holes"` (real LLMs, on VPN) produces a listenable MP3 of about 8 minutes with show notes. This is the minimum submittable system.
