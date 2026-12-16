@@ -63,7 +63,10 @@ def run(run_dir: Path, cfg: Config, llm: LLM) -> StepResult:
     engine, note = pick_engine(cfg)
 
     lines = read_jsonl(path(run_dir, "script"), ScriptLine)
-    clips = [audio.trim(engine.say(line.text, voices[line.speaker], line.speaker), rate) for line in lines]
+    clips = [
+        audio.trim(engine.say(line.text, voices[line.speaker], line.speaker, line.style), rate)
+        for line in lines
+    ]
 
     by_speaker: dict[str, list[np.ndarray]] = {}
     for line, clip in zip(lines, clips, strict=True):
