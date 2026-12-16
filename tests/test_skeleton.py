@@ -69,3 +69,5 @@ def test_one_agent_can_be_rerun_on_a_copy(run_dir, agent):
     assert target != run_dir and target.name.startswith(f"{run_dir.name}__{agent}-")
     assert status(target).steps[-1].status in ("ok", "retry")
     assert (run_dir / "script.jsonl").read_text(encoding="utf-8") == before  # original untouched
+    if agent == "factchecker":  # checked from scratch, not as a later round
+        assert S.read_json(target / "factcheck.json", S.FactCheck).round == 1

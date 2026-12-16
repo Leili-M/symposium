@@ -180,8 +180,9 @@ def rerun_agent(
     while (target := source.with_name(f"{source.name}__{agent}-{n}")).exists():
         n += 1
     shutil.copytree(source, target, ignore=shutil.ignore_patterns("audio"))
-    if agent == "writer":  # write a fresh script instead of revising the old one
+    if agent in ("writer", "factchecker"):  # a fresh script or a full first-round check
         (target / "factcheck.json").unlink(missing_ok=True)
+        shutil.rmtree(target / "factcheck_rounds", ignore_errors=True)
     cfg = Config.load(fake_llm=fake_llm)
     llm = LLM(cfg)
     manifest = status(target)

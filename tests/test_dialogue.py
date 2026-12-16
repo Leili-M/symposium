@@ -263,3 +263,16 @@ def test_tidy_moves_dashes_and_joins_repeat_turns():
     out[0].text = "Some say it—"
     out += [writer.WLine(speaker="host", text="Right.", delivery="backchannel")]
     assert writer.lively(writer.fix_delivery(out))
+
+
+def test_a_line_cut_off_with_a_dash_is_interrupted_by_the_next_speaker():
+    lines = [
+        writer.WLine(speaker="host", text="So gravity just—"),
+        writer.WLine(speaker="expert", text="Takes over completely."),
+        writer.WLine(speaker="expert", text="...in the final stages of evap—"),
+        writer.WLine(speaker="host", text="Right.", delivery="backchannel"),
+        writer.WLine(speaker="expert", text="Another point."),
+    ]
+    out = writer.fix_delivery(lines)
+    assert out[1].delivery == "interrupt"
+    assert out[3].delivery == "interrupt"  # the listener cuts in when the same speaker carries on

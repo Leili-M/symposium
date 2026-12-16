@@ -225,18 +225,26 @@ def fix_lines(lines: list[WLine], turns: list[DialogueTurn]) -> list[WLine]:
 
 
 def fix_delivery(lines: list) -> list:
-    """Keep only deliveries that make sense: a backchannel is a few words from the speaker
-    who is listening, an interruption cuts into the other speaker's line, and a segment's
-    first line is a normal turn. Works on WLine and ScriptLine."""
+    """Make deliveries match the words. A backchannel is a few words from the speaker who
+    is listening; an interruption cuts into the other speaker's line; a segment's first line
+    is a normal turn. A line that stops on a dash is cut off by whoever speaks next: that
+    line becomes an interruption, or, if the same speaker carries on, the backchannel in
+    between becomes the interruption. Works on WLine and ScriptLine."""
     main = None  # the last line that is not a backchannel
-    for line in lines:
+    for i, line in enumerate(lines):
         other = main is not None and main.speaker != line.speaker
         if line.delivery == "backchannel":
             if not (other and len(line.text.split()) <= MAX_BACKCHANNEL_WORDS and not line.note_ids):
                 line.delivery = "turn"
         elif line.delivery == "interrupt" and not other:
             line.delivery = "turn"
+        elif line.delivery == "turn" and other and main.text.rstrip().endswith(DASHES):
+            line.delivery = "interrupt"
         if line.delivery != "backchannel":
+            if main is not None and main.text.rstrip().endswith(DASHES) and not other:
+                between = [x for x in lines[lines.index(main) + 1 : i] if x.delivery == "backchannel"]
+                if between:
+                    between[0].delivery = "interrupt"
             main = line
     return lines
 
