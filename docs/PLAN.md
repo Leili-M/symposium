@@ -261,7 +261,7 @@ Each phase lists its steps as tasks to tick, then its gate. Tick steps here or i
 
 ### Phase 8: Stretch (only after Gate 6)
 
-- [ ] Gradio demo: topic in, player, script with clickable sources
+- [ ] Django web app (owner's request, before the Animator): topic form, live progress from `manifest.json`, episode page with player, script synced to `audio/timings.json` with clickable sources, show notes and fact-check result, and a library of episodes. Generation needs Lehmus (university VPN), so the public deployment serves finished episodes, and new episodes are made where the VPN is available.
 - [ ] Animator: two character images with 6 mouth shapes each, Rhubarb Lip Sync per speaker, frames assembled with ffmpeg into `video/episode.mp4`
 - [ ] Persian episode with another open TTS model (product, not graded)
 
