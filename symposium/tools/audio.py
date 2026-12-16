@@ -59,22 +59,28 @@ def gain_db(audio: np.ndarray, db: float) -> np.ndarray:
 
 
 def limit(audio: np.ndarray, rate: int, ceiling_db: float = -1.0, block_ms: int = 10) -> np.ndarray:
-    """A simple peak limiter: turns down only the short blocks that would go over the
-    ceiling, with a smoothed gain so the change is not audible as clicks."""
+    """A simple true-peak limiter: measures each short block on a 4x oversampled copy and
+    turns down only the blocks that would go over the ceiling, with a held and smoothed
+    gain so the change is not audible as clicks."""
+    from scipy.signal import resample_poly
+
     ceiling = 10 ** (ceiling_db / 20)
-    if len(audio) == 0 or np.max(np.abs(audio)) <= ceiling:
+    if len(audio) == 0:
+        return audio.astype(np.float32)
+    up = np.abs(resample_poly(audio.astype(np.float64), 4, 1))
+    if up.max() <= ceiling:
         return audio.astype(np.float32)
     block = max(1, int(rate * block_ms / 1000))
     n = -(-len(audio) // block)
-    padded = np.pad(np.abs(audio), (0, n * block - len(audio)))
-    peaks = padded.reshape(n, block).max(axis=1)
+    padded = np.pad(up, (0, n * block * 4 - len(up)))
+    peaks = padded.reshape(n, block * 4).max(axis=1)
     gains = np.minimum(1.0, ceiling / np.maximum(peaks, 1e-9))
     # Hold each reduction for a few blocks on both sides, then interpolate per sample.
     hold = 3
     held = np.array([gains[max(0, i - hold) : i + hold + 1].min() for i in range(n)])
     centres = np.arange(n) * block + block / 2
     per_sample = np.interp(np.arange(len(audio)), centres, held)
-    return np.clip(audio * per_sample, -ceiling, ceiling).astype(np.float32)
+    return (audio * per_sample).astype(np.float32)
 
 
 def true_peak_db(audio: np.ndarray, oversample: int = 4) -> float:
@@ -90,20 +96,35 @@ def true_peak_db(audio: np.ndarray, oversample: int = 4) -> float:
 
 def normalize(audio: np.ndarray, rate: int, target_lufs: float, ceiling_db: float = -2.0) -> np.ndarray:
     """Bring the whole programme to TARGET_LUFS while keeping true peaks under the
-    ceiling. Limiting lowers the loudness a little, so gain and limit are repeated."""
+    ceiling. Limiting lowers the loudness, so the gain before the limiter is found by
+    bisection."""
     out = audio.astype(np.float32)
-    for _ in range(3):
-        current = loudness(out, rate)
-        if current is None:
-            return out
-        if abs(current - target_lufs) < 0.2 and true_peak_db(out) <= ceiling_db + 0.1:
-            break
-        out = gain_db(out, target_lufs - current)
-        # Limit the sample peaks a little lower than the ceiling, by however much the
-        # true peak overshoots the sample peak in this signal.
-        overshoot = max(0.0, true_peak_db(out) - 20 * np.log10(max(float(np.max(np.abs(out))), 1e-12)))
-        out = limit(out, rate, ceiling_db - overshoot)
-    return out
+    current = loudness(out, rate)
+    if current is None:
+        return out
+    return _reach(out, rate, target_lufs - current, target_lufs, ceiling_db)
+
+
+def _reach(audio: np.ndarray, rate: int, start_gain: float, target: float, ceiling: float) -> np.ndarray:
+    def render(g: float) -> np.ndarray:
+        return limit(gain_db(audio, g), rate, ceiling)
+
+    def level(x: np.ndarray) -> float:
+        return loudness(x, rate) or -99.0
+
+    lo, hi = start_gain, start_gain + 15.0
+    best = render(lo)
+    if level(best) >= target - 0.1:
+        return best
+    best = render(hi)
+    for _ in range(9):
+        mid = (lo + hi) / 2
+        cand = render(mid)
+        if level(cand) < target:
+            lo = mid
+        else:
+            hi, best = mid, cand
+    return best
 
 
 def match_speakers(clips: dict[str, list[np.ndarray]], rate: int, target_lufs: float) -> dict[str, float]:
