@@ -63,6 +63,20 @@ Your job is to deliver a well-sourced episode about the topic in the brief. Use 
 Call one tool at a time and read its result before deciding the next step."""
 
 
+def _safe(fn: Callable[..., str]) -> Callable[..., str]:
+    """Turn a failed step into a message the agent can act on (for example, retry)."""
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs) -> str:
+        try:
+            return fn(*args, **kwargs)
+        except Exception as e:  # noqa: BLE001 - reported to the agent, recorded in the manifest
+            return f"{fn.__name__} failed ({type(e).__name__}: {str(e)[:300]}). You may call it again."
+
+    return wrapper
+
+
 class EpisodeTools:
     """The Producer's tools. Each one runs a specialist agent as a recorded step."""
 
@@ -103,8 +117,8 @@ class EpisodeTools:
             return err
         if self.extra_research >= 1:
             return "Extra research was already done once; revise or accept instead."
+        res = self.r.step(f"research_extra_{self.extra_research + 1}", _researcher().run_extra, focus=focus)
         self.extra_research += 1
-        res = self.r.step(f"research_extra_{self.extra_research}", _researcher().run_extra, focus=focus)
         self.decisions.append(f"extra research on '{focus}'")
         return f"Extra research {res.status}: {res.message}"
 
@@ -135,8 +149,8 @@ class EpisodeTools:
             return err
         if self.checks > self.revisions:
             return "The script has not changed since the last check; revise it or accept it."
+        res = self.r.step(f"factcheck_{self.checks + 1}", _factchecker().run)
         self.checks += 1
-        res = self.r.step(f"factcheck_{self.checks}", _factchecker().run)
         self.done.add("check_facts")
         fc = self._factcheck()
         if fc is None:
@@ -162,8 +176,8 @@ class EpisodeTools:
             return "Revision limit reached: accept the script and render the audio."
         if self.revisions >= self.checks:
             return "Check the facts again before another revision."
+        res = self.r.step(f"revise_{self.revisions + 1}", _writer().run)
         self.revisions += 1
-        res = self.r.step(f"revise_{self.revisions}", _writer().run)
         self.decisions.append(f"revision {self.revisions}")
         return f"Revision {res.status}: {res.message}"
 
@@ -189,13 +203,16 @@ class EpisodeTools:
 
     def all(self) -> list[Callable[..., str]]:
         return [
-            self.run_research,
-            self.add_research,
-            self.write_dialogue,
-            self.write_script,
-            self.check_facts,
-            self.revise_script,
-            self.render_audio,
+            _safe(f)
+            for f in (
+                self.run_research,
+                self.add_research,
+                self.write_dialogue,
+                self.write_script,
+                self.check_facts,
+                self.revise_script,
+                self.render_audio,
+            )
         ]
 
     # fixed order (offline runs, and finishing whatever the agent left undone) ----------

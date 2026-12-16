@@ -56,7 +56,6 @@ class StepRunner:
         except Exception as e:
             rec.status, rec.finished_at = "failed", utcnow()
             rec.message = f"{type(e).__name__}: {e}"
-            self.manifest.status = "failed"
             self.save()
             raise
         rec.status, rec.finished_at = res.status, utcnow()
@@ -135,6 +134,8 @@ def make_episode(
         manifest.producer_summary = summary
         log(f"  producer: {summary}")
     except Exception:
+        manifest.status = "failed"
+        p.save()
         log(traceback.format_exc(limit=3))
         raise
     manifest.status = "ok"

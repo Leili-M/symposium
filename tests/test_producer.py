@@ -136,3 +136,32 @@ def test_tools_refuse_out_of_order_and_limit_revisions(tmp_path):
     assert tools.check_facts().startswith("PASSED")
     assert tools.revise_script().startswith("Nothing to revise")
     assert "switched off" in tools.render_audio()
+
+
+def test_failed_step_is_reported_and_can_be_retried(tmp_path, monkeypatch):
+    cfg = Config.load(fake_llm=True)
+    llm = LLM(cfg)
+    run_dir = new_run_dir("t", "D", tmp_path)
+    runner = StepRunner(run_dir, cfg, llm, new_manifest(run_dir, "t", "D", cfg), log=lambda m: None)
+    runner.step("brief", producer.run, topic="t", episode_id=run_dir.name)
+    tools = producer.EpisodeTools(runner, voice=False)
+    run_research, write_dialogue, write_script = tools.all()[0], tools.all()[2], tools.all()[3]
+    run_research()
+    write_dialogue()
+
+    from symposium.agents import writer
+
+    real = writer.run
+    calls = {"n": 0}
+
+    def flaky(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("server hiccup")
+        return real(*a, **k)
+
+    monkeypatch.setattr(writer, "run", flaky)
+    first = write_script()
+    assert "failed" in first and "call it again" in first
+    assert write_script().startswith("Script ok")
+    assert runner.manifest.status == "running"
