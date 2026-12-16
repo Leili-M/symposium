@@ -3,9 +3,9 @@
 Multi-agent AI system that researches any topic and turns it into a fact-checked, two-host podcast with cited sources and natural voices.
 
 You type a topic. A team of agents researches it from several perspectives, writes a
-host-and-expert dialogue grounded in the sources, checks every claim, and voices the
-script with two local voices. The output is an MP3, a script with a source for every
-claim, and show notes.
+host-and-expert conversation grounded in the sources, checks every claim, and voices it
+as a natural two-person dialogue. The output is an MP3, a script with a source for every
+claim, per-line timings and show notes.
 
 > Status: in development (University of Oulu, AI Engineering final project, December 2026).
 > See [HANDOFF.md](HANDOFF.md) for the current state and [docs/PLAN.md](docs/PLAN.md) for the plan.
@@ -19,15 +19,15 @@ and checked in parallel, and the Fact-Checker sends flagged lines back to the Wr
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the diagram and how each part maps to
 the orchestration patterns.
 
-| Agent | Job |
-|---|---|
-| Producer | Writes the episode brief, plans and calls the other agents, decides when the script is accepted |
-| Researcher | Finds 3 to 5 perspectives, runs question-and-answer research rounds, builds the outline |
-| Host | Opens the show, asks the listener's questions, adds transitions and recaps |
-| Expert | Answers only from the sourced notes |
-| Writer | Merges the lines into one natural script with style tags and citations |
-| Fact-Checker | Checks every claim against the notes and sends unsupported lines back |
-| Voice | Renders each line with Kokoro, adds pauses, normalises loudness, exports MP3 |
+| Agent | Model | Job |
+|---|---|---|
+| [Producer](symposium/agents/producer/) | Qwen3.8 27B | Supervisor: writes the brief, decides which agent to call next, accepts the script |
+| [Researcher](symposium/agents/researcher/) | Qwen3.8 27B | Four perspectives, question-and-answer research over Wikipedia and arXiv, outline |
+| [Host](symposium/agents/host/) | Qwen3.8 27B | Asks the listener's questions and links the segments; states no facts |
+| [Expert](symposium/agents/expert/) | Qwen3.8 27B | Answers only from the sourced notes |
+| [Writer](symposium/agents/writer/) | Qwen3.8 27B | Turns the dialogue into natural, unscripted-sounding speech with citations; applies revisions |
+| [Fact-Checker](symposium/agents/factchecker/) | Gemma4 31B | Checks every claim against the notes and sends unsupported lines back |
+| [Voice](symposium/agents/voice/) | Dia2 or Kokoro | Voices the conversation, levels loudness to -16 LUFS, exports MP3 and timings |
 
 Each agent lives in its own folder under `symposium/agents/` with its code, prompts
 and a README (role, model, inputs, outputs, tools). Any agent can be run again on its
@@ -35,7 +35,24 @@ own against an earlier run: `symposium agent writer runs/<folder>`.
 
 The research step follows STORM, the dialogue step follows PodAgent, and evaluation
 follows PodEval. Language models run on the University of Oulu Lehmus AI server; speech
-is generated locally with Kokoro-82M.
+is generated locally with Dia2 (two-speaker dialogue model) when installed, or Kokoro-82M.
+
+## Project layout
+
+```text
+symposium/
+  agents/<name>/   one folder per agent: agent.py, prompts.py, README.md
+  tools/           web search, note search, TTS engines, audio, show notes
+  llm.py           the only place that calls the language models
+  pipeline.py      step runner, full episode, single-agent reruns
+  schemas.py       the contracts between agents (see docs/CONTRACTS.md)
+  cli.py           the `symposium` command
+configs/           models and settings
+scripts/           Lehmus check, voice test, Dia2 renderer
+tests/             offline tests (no network, no GPU)
+docs/              plan, architecture, contracts, decision log
+runs/              one folder per episode (not in git)
+```
 
 ## Requirements
 
