@@ -12,9 +12,16 @@ claim, and show notes.
 
 ## How it works
 
+The Producer is a supervisor agent: it calls the other agents through tools and decides
+the next step from the results so far (for example, revise the script or research a gap
+first). Inside that loop the stages run in order, segments are written and checked in
+parallel, and the Writer and Fact-Checker form a maker–checker loop. See
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the diagram and how each part maps to
+the orchestration patterns.
+
 | Agent | Job |
 |---|---|
-| Producer | Writes the episode brief, calls the other agents, decides when the script is accepted |
+| Producer | Writes the episode brief, plans and calls the other agents, decides when the script is accepted |
 | Researcher | Finds 3 to 5 perspectives, runs question-and-answer research rounds, builds the outline |
 | Host | Opens the show, asks the listener's questions, adds transitions and recaps |
 | Expert | Answers only from the sourced notes |

@@ -4,7 +4,7 @@ Active phase: 5 Voice and end-to-end
 Last gate passed: Phase 4 (support rate rises after the review loop on 3 topics; at most 2 revisions)
 Schema version: 1
 
-Read this first, then docs/PLAN.md, docs/CONTRACTS.md and docs/DECISIONS.md.
+Read this first, then docs/PLAN.md, docs/ARCHITECTURE.md, docs/CONTRACTS.md and docs/DECISIONS.md.
 
 ## Phase 5 steps
 - [ ] tools/tts.py (Kokoro per line, exists), tools/audio.py: pauses, join, loudness to about

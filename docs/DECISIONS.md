@@ -143,3 +143,7 @@ and samples/voices.wav plays two distinct voices.
 - Rewrites that mention notes or sources on air are asked again once.
 - The fact-check prompt allows two listed notes together to support a claim.
 - Rerun of Large language models: support 70% -> 95% -> 100%; extra-research notes n032 and n033 are now cited in the final script.
+
+## 2026-12-16: Orchestration pattern named and documented
+
+- The course asks for a multi-agent orchestration pattern from Lecture 4. Symposium uses supervisor orchestration with dynamic planning (the Producer), with sequential stages, concurrent per-segment workers, Host/Expert turn-taking and a Writer/Fact-Checker maker–checker loop inside it. Written up in docs/ARCHITECTURE.md with the diagram and the code locations; the README links to it.
