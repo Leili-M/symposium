@@ -20,7 +20,7 @@ from symposium.schemas import (
 
 
 def _clock(seconds: float) -> str:
-    m, s = divmod(int(seconds), 60)
+    m, s = divmod(round(seconds), 60)
     return f"{m}:{s:02d}"
 
 
@@ -46,7 +46,7 @@ def build(run_dir: Path) -> str:
     for seg in outline.segments:
         first = next((x for x in lines if x.seg_id == seg.seg_id), None)
         at = f"**{_clock(starts[first.line_id])}** " if first and first.line_id in starts else ""
-        out.append(f"- {at}**{seg.title}**. {seg.takeaway}")
+        out.append(f"- {at}{seg.title}")
 
     # Sources in the order the script first cites them, with how often each is cited.
     order: list[str] = []

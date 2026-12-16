@@ -18,8 +18,8 @@ def noise(seconds, level, seed=0):
 def test_normalize_hits_target_and_keeps_peaks_under_ceiling():
     loud = noise(5, 0.5)
     out = audio.normalize(loud, RATE, -16)
-    assert abs(audio.loudness(out, RATE) - (-16)) < 1.0
-    assert np.max(np.abs(out)) <= 10 ** (-1 / 20) + 1e-6
+    assert abs(audio.loudness(out, RATE) - (-16)) < 0.5
+    assert audio.true_peak_db(out) <= -1.5
 
 
 def test_speakers_are_brought_to_the_same_level():
@@ -60,3 +60,4 @@ def test_show_notes_list_segments_and_cited_sources(run_dir):
     }
     assert cited and all(url in md for url in cited)
     assert "## Fact check" in md and "**0:00**" in md
+    assert all(seg.takeaway not in md for seg in outline.segments)  # unchecked outline text stays out

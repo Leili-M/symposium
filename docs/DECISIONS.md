@@ -160,3 +160,10 @@ and samples/voices.wav plays two distinct voices.
 - `audio/timings.json` now records `duration_s`, `loudness_lufs` and `speaker_gain_db`.
 - Show notes (`show_notes.md`) are built without an LLM from the outline, the script, the notes, the timings and the last fact check: title, hook, segments with start times, every cited source in order of first citation, and the support rate. A new `show_notes` step runs after the Producer finishes, also for runs without audio.
 - `symposium make` prints the length, loudness, final support rate and the output paths.
+
+## 2026-12-16: Gate 5 first run and fixes
+
+- First real episode (Black holes, 0766c60): 7:16, support 75% -> 94% -> 100%, no failed step. The MP3 measured -17.1 LUFS integrated with a true peak of +0.1 dBTP: limiting had pulled the level under the target and MP3 encoding produced inter-sample overs.
+- Fix: normalisation now repeats gain and limiting until the level is within 0.2 LU of -16 LUFS, and keeps the true peak (4x oversampled) under -2 dBTP, which leaves room for the MP3 encoder.
+- Show notes list segment titles with start times only. The outline's takeaways were never fact-checked and could mention things the episode does not say.
+- Two script problems seen in the coffee episode: an expert line said "in these notes" without being flagged, and a host reply kept a date the revised expert line no longer said. The Writer now rewords any line that talks about notes or sources, after writing and after each revision, and after changing an expert line it checks that the host's next reply still fits.

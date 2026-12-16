@@ -180,3 +180,39 @@ def test_revise_keeps_host_questions_and_never_joins_expert_lines():
     assert [x.line_id for x in out] == ["L001", "L002", "L003", "L004", "L005"]
     assert out[1].text == "Are there hidden traps?"
     assert all(not (a.speaker == b.speaker == "expert") for a, b in zip(out, out[1:], strict=False))
+
+
+def test_meta_talk_is_reworded_anywhere_in_the_script():
+    llm = LLM(Config.load(fake_llm=True))
+    lines = [
+        ScriptLine(line_id="L001", seg_id="s1", speaker="host", text="How much do farmers earn?"),
+        ScriptLine(
+            line_id="L002",
+            seg_id="s1",
+            speaker="expert",
+            text="We don't have data on income in these notes.",
+            note_ids=["n001"],
+        ),
+    ]
+    out, changed = writer.scrub_meta(lines, llm)
+    assert changed == 1 and not META_TALK.search(out[1].text) and out[1].note_ids == ["n001"]
+
+
+def test_host_reply_is_revisited_after_the_expert_line_changes():
+    llm = LLM(Config.load(fake_llm=True))
+    lines = [
+        ScriptLine(line_id="L001", seg_id="s1", speaker="expert", text="Venice in 1640.", note_ids=["n1"]),
+        ScriptLine(line_id="L002", seg_id="s1", speaker="host", text="Venice in 1645? So late!"),
+    ]
+    seen = []
+    real = llm.json
+
+    def spy(agent, prompt, **kw):
+        seen.append(prompt)
+        return real(agent, prompt, **kw)
+
+    llm.json = spy
+    writer._follow_up(lines, 0, "Venice in 1645.", llm)
+    assert (
+        seen and "Venice in 1645? So late!" in seen[0] and "Corrected expert line: Venice in 1640." in seen[0]
+    )

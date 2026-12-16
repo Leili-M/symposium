@@ -77,12 +77,33 @@ def limit(audio: np.ndarray, rate: int, ceiling_db: float = -1.0, block_ms: int 
     return np.clip(audio * per_sample, -ceiling, ceiling).astype(np.float32)
 
 
-def normalize(audio: np.ndarray, rate: int, target_lufs: float, ceiling_db: float = -1.0) -> np.ndarray:
-    """Bring the whole programme to TARGET_LUFS, then keep the peaks under the ceiling."""
-    current = loudness(audio, rate)
-    if current is None:
-        return audio.astype(np.float32)
-    return limit(gain_db(audio, target_lufs - current), rate, ceiling_db)
+def true_peak_db(audio: np.ndarray, oversample: int = 4) -> float:
+    """Peak level in dBFS measured on a 4x oversampled signal, which catches the
+    inter-sample peaks that MP3 encoding turns into clipping."""
+    from scipy.signal import resample_poly
+
+    if len(audio) == 0:
+        return -np.inf
+    peak = float(np.max(np.abs(resample_poly(audio.astype(np.float64), oversample, 1))))
+    return 20 * np.log10(max(peak, 1e-12))
+
+
+def normalize(audio: np.ndarray, rate: int, target_lufs: float, ceiling_db: float = -2.0) -> np.ndarray:
+    """Bring the whole programme to TARGET_LUFS while keeping true peaks under the
+    ceiling. Limiting lowers the loudness a little, so gain and limit are repeated."""
+    out = audio.astype(np.float32)
+    for _ in range(3):
+        current = loudness(out, rate)
+        if current is None:
+            return out
+        if abs(current - target_lufs) < 0.2 and true_peak_db(out) <= ceiling_db + 0.1:
+            break
+        out = gain_db(out, target_lufs - current)
+        # Limit the sample peaks a little lower than the ceiling, by however much the
+        # true peak overshoots the sample peak in this signal.
+        overshoot = max(0.0, true_peak_db(out) - 20 * np.log10(max(float(np.max(np.abs(out))), 1e-12)))
+        out = limit(out, rate, ceiling_db - overshoot)
+    return out
 
 
 def match_speakers(clips: dict[str, list[np.ndarray]], rate: int, target_lufs: float) -> dict[str, float]:

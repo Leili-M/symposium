@@ -189,8 +189,53 @@ def write_script(
             segs = list(zip(seg_ids, redo, strict=True))
         total = sum(words(x) for _, x in segs)
     minutes = total / cfg.audio.words_per_minute
+    lines, scrubbed = scrub_meta(to_script(segs), llm)
     msg = f"{total} words (~{minutes:.1f} min, target {brief.target_minutes:g}), {passes} length pass(es)"
-    return to_script(segs), msg
+    if scrubbed:
+        msg += f", {scrubbed} line(s) reworded to drop talk about notes"
+    return lines, msg
+
+
+def scrub_meta(lines: list[ScriptLine], llm: LLM) -> tuple[list[ScriptLine], int]:
+    """Reword any line that talks about the notes or sources on air ("in these notes"),
+    keeping its meaning and its note ids. Returns the lines and how many were changed."""
+    changed = 0
+    for line in lines:
+        if not META_TALK.search(line.text):
+            continue
+        prompt = (
+            "This podcast line mentions the research notes or sources, which listeners cannot "
+            "see. Say the same thing naturally without mentioning notes, sources or documents. "
+            "If it says something is not covered, say it goes beyond today's episode. Keep the "
+            "length and tone.\n"
+            f"Line ({line.speaker}): {line.text}\n"
+            'JSON shape: {"text": str, "note_ids": [str]}'
+        )
+        fake = {"text": META_TALK.sub("what we know", line.text), "note_ids": line.note_ids}
+        rev = llm.json("writer", prompt, schema=Revision, system=SYSTEM, fake=fake)
+        if rev.text.strip() and not META_TALK.search(rev.text):
+            line.text = rev.text.strip()
+            changed += 1
+    return lines, changed
+
+
+def _follow_up(lines: list[ScriptLine], i: int, old: str, llm: LLM) -> None:
+    """After expert line I changed, make the host's reply that follows it still fit."""
+    if i + 1 >= len(lines) or lines[i + 1].speaker != "host" or lines[i].seg_id != lines[i + 1].seg_id:
+        return
+    host = lines[i + 1]
+    prompt = (
+        "In a podcast, the expert's line was corrected. The host's reply that follows may "
+        "now repeat something the expert no longer says (a date, a name, a number). Rewrite "
+        "the host's reply so it fits the corrected line; it must not state new facts. If it "
+        "already fits, return it unchanged.\n"
+        f"Old expert line: {old}\nCorrected expert line: {lines[i].text}\n"
+        f"Host reply: {host.text}\n"
+        'JSON shape: {"text": str, "note_ids": []}'
+    )
+    rev = llm.json("writer", prompt, schema=Revision, system=SYSTEM, fake={"text": host.text, "note_ids": []})
+    if rev.text.strip() and not META_TALK.search(rev.text):
+        host.text = rev.text.strip()
 
 
 def _sentences(text: str) -> list[str]:
@@ -269,8 +314,12 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
                 system=SYSTEM,
                 fake=fake,
             )
+        before_text = line.text
         line.text = rev.text.strip() or line.text
         line.note_ids = [] if line.speaker == "host" else [i for i in rev.note_ids if i in notes]
+        if line.speaker == "expert" and line.text != before_text:
+            _follow_up(lines, pos[req.line_id], before_text, llm)
+    lines, _ = scrub_meta(lines, llm)
     return [x for x in lines if x.line_id not in drop]
 
 

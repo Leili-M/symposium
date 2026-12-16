@@ -23,6 +23,7 @@ dependencies = [
     "numpy>=1.26",
     "pydub>=0.25",
     "pyloudnorm>=0.1",
+    "scipy>=1.11",
 ]
 
 [project.optional-dependencies]
