@@ -10,7 +10,7 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-from symposium.agents import factchecker, host, producer, researcher, voice, writer
+from symposium.agents import host, producer, researcher, writer
 from symposium.agents.base import path
 from symposium.config import ROOT, Config
 from symposium.llm import LLM
@@ -35,8 +35,8 @@ def new_run_dir(topic: str, system: str, runs_dir: Path) -> Path:
     return run_dir
 
 
-class Producer:
-    """Runs the steps and keeps manifest.json up to date."""
+class StepRunner:
+    """Runs agent steps and keeps manifest.json up to date."""
 
     def __init__(self, run_dir: Path, cfg: Config, llm: LLM, manifest: Manifest, log: Callable[[str], None]):
         self.run_dir, self.cfg, self.llm, self.manifest, self.log = run_dir, cfg, llm, manifest, log
@@ -65,17 +65,6 @@ class Producer:
         self.save()
         self.log(f"  {name:<14} {res.status}" + (f"  ({res.message})" if res.message else ""))
         return res
-
-    def review_loop(self) -> None:
-        max_revisions = self.cfg.factcheck.max_rounds
-        for round_no in range(1, max_revisions + 2):
-            res = self.step(f"factcheck_{round_no}", factchecker.run)
-            if res.status == "ok":
-                return
-            if round_no > max_revisions:
-                self.log(f"  script accepted after {max_revisions} revision rounds with open issues")
-                return
-            self.step(f"revise_{round_no}", writer.run)
 
 
 def new_manifest(run_dir: Path, topic: str, system: str, cfg: Config) -> Manifest:
@@ -106,7 +95,7 @@ def run_partial(
     llm = LLM(cfg)
     run_dir = new_run_dir(topic, "D", runs_dir or RUNS_DIR)
     manifest = new_manifest(run_dir, topic, "D", cfg)
-    p = Producer(run_dir, cfg, llm, manifest, log)
+    p = StepRunner(run_dir, cfg, llm, manifest, log)
     log(f"{run_dir.name} ({'fake LLM' if cfg.fake_llm else 'Lehmus'})")
     p.step("brief", producer.run, topic=topic, episode_id=run_dir.name)
     p.step("research", researcher.run)
@@ -129,6 +118,7 @@ def make_episode(
     fake_llm: bool = False,
     runs_dir: Path | None = None,
     cfg: Config | None = None,
+    voice: bool = True,
     log: Callable[[str], None] = print,
 ) -> Path:
     cfg = cfg or Config.load(system=system, fake_llm=fake_llm)
@@ -137,15 +127,13 @@ def make_episode(
     llm = LLM(cfg)
     run_dir = new_run_dir(topic, system, runs_dir or RUNS_DIR)
     manifest = new_manifest(run_dir, topic, system, cfg)
-    p = Producer(run_dir, cfg, llm, manifest, log)
+    p = StepRunner(run_dir, cfg, llm, manifest, log)
     log(f"Episode {run_dir.name} ({'fake LLM' if cfg.fake_llm else 'Lehmus'})")
     try:
         p.step("brief", producer.run, topic=topic, episode_id=run_dir.name)
-        p.step("research", researcher.run)
-        p.step("dialogue", host.run)
-        p.step("write", writer.run)
-        p.review_loop()
-        p.step("voice", voice.run)
+        summary = producer.produce(p, topic, voice=voice)
+        manifest.producer_summary = summary
+        log(f"  producer: {summary}")
     except Exception:
         log(traceback.format_exc(limit=3))
         raise

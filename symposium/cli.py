@@ -90,6 +90,37 @@ def script(
 
 
 @app.command()
+def review(
+    topics: list[str] = typer.Argument(..., help="One or more topics"),
+    fake_llm: bool = typer.Option(False, "--fake-llm", help="Offline run with canned answers"),
+    runs_dir: Path = typer.Option(None, "--runs-dir", help="Where run folders go (default: runs/)"),
+) -> None:
+    """Full episode without audio, run by the Producer agent; checks Gate 4."""
+    import re
+
+    from symposium.pipeline import make_episode
+    from symposium.pipeline import status as read_status
+
+    all_ok = True
+    for topic in topics:
+        run_dir = make_episode(topic, fake_llm=fake_llm, runs_dir=runs_dir, voice=False)
+        m = read_status(run_dir)
+        checks = [s for s in m.steps if s.name.startswith("factcheck_")]
+        rates = [float(re.search(r"support ([0-9.]+)", s.message).group(1)) for s in checks]
+        revisions = sum(s.name.startswith("revise_") for s in m.steps)
+        improved = len(rates) < 2 or rates[-1] > rates[0] or rates[0] == 1.0
+        ok = revisions <= 2 and improved
+        all_ok &= ok
+        typer.echo(
+            f"{'PASS' if ok else 'FAIL'}  {topic}: support {' -> '.join(f'{r:.0%}' for r in rates)}, "
+            f"{revisions} revision(s), {m.llm_calls} LLM calls  -> {run_dir}"
+        )
+        typer.echo(f"      producer: {m.producer_summary}")
+    if not all_ok:
+        raise typer.Exit(code=1)
+
+
+@app.command()
 def status(run_dir: Path = typer.Argument(..., help="A folder under runs/")) -> None:
     """Show the status of every step of a run."""
     from symposium.pipeline import status as read_status
@@ -97,6 +128,8 @@ def status(run_dir: Path = typer.Argument(..., help="A folder under runs/")) -> 
     m = read_status(run_dir)
     typer.echo(f"{m.episode_id}  system {m.system}  status {m.status}  fake_llm={m.fake_llm}")
     typer.echo(f"LLM calls {m.llm_calls}, tokens in {m.tokens_in}, out {m.tokens_out}")
+    if m.producer_summary:
+        typer.echo(f"Producer: {m.producer_summary}")
     for s in m.steps:
         secs = (s.finished_at - s.started_at).total_seconds() if s.started_at and s.finished_at else 0
         typer.echo(f"  {s.name:<14} {s.status:<8} {secs:6.1f} s  calls {s.llm_calls:<3} {s.message}")

@@ -178,6 +178,7 @@ class Manifest(Contract):
     config: dict = Field(default_factory=dict)
     created_at: datetime
     status: StepStatus = "running"
+    producer_summary: str = ""
     steps: list[StepRecord] = Field(default_factory=list)
     llm_calls: int = 0
     tokens_in: int = 0

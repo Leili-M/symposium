@@ -116,12 +116,14 @@ Audio files: `audio/lines/<line_id>.wav` (one per line) and `audio/episode.mp3`
 | `config` | dict | The config used (without model ids) |
 | `created_at` | datetime | |
 | `status` | step status | `running`, `ok` or `failed` for the whole run |
+| `producer_summary` | str | The Producer agent's closing summary of its decisions |
 | `steps[]` | StepRecord | `name`, `status`, `started_at`, `finished_at`, `outputs`, `llm_calls`, `tokens_in`, `tokens_out`, `message` |
 | `llm_calls`, `tokens_in`, `tokens_out` | int | Totals over the steps |
 
 Step names in order: `brief`, `research`, `dialogue`, `write`, then
 `factcheck_1`, `revise_1`, `factcheck_2`, ... while the check fails (at most
-`factcheck.max_rounds` revisions), then `voice`.
+`factcheck.max_rounds` revisions), then `voice`. The Producer agent may add one
+`research_extra_1` step (more notes on a gap) before a revision.
 
 ## Fixed vocabularies
 

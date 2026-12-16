@@ -194,19 +194,27 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
             "text": best.text if best else line.text,
             "note_ids": [best.note_id] if best else line.note_ids,
         }
-        relevant = [notes[i] for i in line.note_ids if i in notes] + ([best] if best else [])
+        flagged = [c for c in check.claims if c.line_id == req.line_id and c.best_note_id in notes]
+        relevant = [notes[i] for i in line.note_ids if i in notes] + [notes[c.best_note_id] for c in flagged]
         uniq = {n.note_id: n for n in relevant}
         notes_text = "\n".join(f"{n.note_id}: {n.text}" for n in uniq.values()) or "(none)"
         prompt = (
-            "Rewrite this podcast line so that every fact is supported by the notes, or drop the "
-            "unsupported part. Keep the speaker's tone and about the same length.\n"
+            "Rewrite this podcast line so that every fact is supported by the notes: fix a claim "
+            "the notes state differently, and drop a claim no note supports. "
+            + (
+                "This is the HOST, who states no facts: turn the claim into a question or a short reaction. "
+                if line.speaker == "host"
+                else ""
+            )
+            + "Keep the speaker's tone and about the same length. Return the ids of the notes "
+            "that support the new line.\n"
             f"Line ({line.speaker}): {line.text}\n"
             f"Fact-checker: {req.instruction}\nNotes:\n{notes_text}\n"
             'JSON shape: {"text": str, "note_ids": [str]}'
         )
         rev = llm.json("writer", prompt, schema=Revision, system=SYSTEM, fake=fake)
-        line.text = rev.text
-        line.note_ids = [i for i in rev.note_ids if i in notes]
+        line.text = rev.text.strip() or line.text
+        line.note_ids = [] if line.speaker == "host" else [i for i in rev.note_ids if i in notes]
     return lines
 
 

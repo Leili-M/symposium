@@ -1,5 +1,5 @@
 # Handoff
-Updated: 2026-12-16 01:45 (Europe/Helsinki)
+Updated: 2026-12-16 16:00 (Europe/Helsinki)
 Active phase: 4 Fact-Checker and Producer
 Last gate passed: Phase 3 (full scripts for 3 topics within ±20% of target length)
 Schema version: 1
@@ -7,14 +7,13 @@ Schema version: 1
 Read this first, then docs/PLAN.md, docs/CONTRACTS.md and docs/DECISIONS.md.
 
 ## Phase 4 steps
-- [ ] Fact-Checker: check every line (host lines too: the host once stated an unsupported
-      "world's most traded crop"); split lines into claims; best note via the note index;
-      strict verdicts (a Venice answer cited an Ottoman-cities note and still passed);
-      "we don't know" lines are not_factual and stay out of the support rate
-- [ ] Writer revision mode edits only the flagged lines (exists; check it with real models)
-- [ ] Producer as a Microsoft Agent Framework manager agent (store=False in default_options,
-      or Lehmus returns 501): decides re-research, revision or accept; at most 2 rounds
-- [ ] manifest.json with costs and step status (exists)
+- [x] Fact-Checker: every line (host too), claim splitting, note search per claim, strict
+      verdicts; lines without claims stay out of the support rate
+- [x] Writer revision mode edits only the flagged lines (host lines become questions)
+- [x] Producer as a Microsoft Agent Framework agent with the specialists as tools; extra
+      research, revision or accept; at most 2 revisions (tests/test_producer.py)
+- [x] manifest.json with costs, step status and the Producer's summary
+- [ ] Gate 4 on the laptop: `symposium review "Black holes" "History of coffee" "Large language models"`
 
 ## Done this session
 - Phase 3: Host and Expert talk turn by turn (dialogue step), the Expert searches all notes

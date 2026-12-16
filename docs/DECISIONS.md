@@ -108,3 +108,23 @@ and samples/voices.wav plays two distinct voices.
   turns are removed.
 - **Gate 3 results:** Black holes 1,113 words, History of coffee 1,080, Large language models
   1,144 (target 1,080); no expert line without sources; coffee episode 7 min 43 s of audio.
+
+## 2026-12-16 (Fact-Checker and Producer)
+
+- **The Fact-Checker checks every line, host lines included**, in three steps per segment:
+  claim splitting, note search per claim (embeddings + reranker, always including the
+  line's cited notes), and batched verdicts with a strict rule ("supported" only if a note
+  states it; a related note on a different point is "unsupported"). Lines with no
+  checkable claim ("we don't know", questions, reactions) produce no claims, so they no
+  longer inflate the support rate. Later rounds re-check only the revised lines.
+- **The Producer is a Microsoft Agent Framework agent** (`OpenAIChatClient` on the Lehmus
+  Responses API, `instruction_role="developer"`, `store=False`). Its tools are the
+  specialist agents: run_research, add_research, write_dialogue, write_script,
+  check_facts, revise_script, render_audio. It decides between extra research, revision
+  and acceptance. The tools enforce order and limits (2 revisions, 1 extra research), and
+  any step the agent leaves undone is finished in fixed order, so a run always completes.
+  Offline runs call the same tools in fixed order.
+- **Manifest gains `producer_summary`** (optional, default empty): an additive field, so the
+  schema version stays 1.
+- **Host lines that fail the check** are revised into questions or reactions, since the host
+  states no facts.

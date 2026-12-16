@@ -66,8 +66,8 @@ class Answer(BaseModel):
     used: list[int] = Field(default_factory=list)
 
 
-def make_search(cfg: Config, topic: str) -> SearchBackend:
-    return OfflineSearch(topic) if cfg.fake_llm else WebSearch()
+def make_search(cfg: Config, topic: str, llm: LLM | None = None) -> SearchBackend:
+    return OfflineSearch(topic) if cfg.fake_llm or getattr(llm, "fake", False) else WebSearch()
 
 
 # 1. Perspectives -------------------------------------------------------------------------
@@ -306,7 +306,7 @@ def run(run_dir: Path, cfg: Config, llm: LLM, *, search: SearchBackend | None = 
     run_dir = Path(run_dir)
     meter = Meter(llm)
     brief = read_json(path(run_dir, "brief"), Brief)
-    notes = research(brief, cfg, llm, search or make_search(cfg, brief.topic))
+    notes = research(brief, cfg, llm, search or make_search(cfg, brief.topic, llm))
     if not notes:
         return meter.result([], run_dir, status="failed", message="no sources found")
     notes_out = write_jsonl(path(run_dir, "notes"), notes)
@@ -315,3 +315,47 @@ def run(run_dir: Path, cfg: Config, llm: LLM, *, search: SearchBackend | None = 
     sources = len({n.source_url for n in notes})
     msg = f"{len(notes)} notes from {sources} sources, {len(outline.segments)} segments"
     return meter.result([notes_out, outline_out], run_dir, message=msg)
+
+
+def run_extra(
+    run_dir: Path, cfg: Config, llm: LLM, *, focus: str, search: SearchBackend | None = None
+) -> StepResult:
+    """One more research conversation on a gap the Fact-Checker found. New notes are
+    appended to notes.jsonl; the outline stays as it is."""
+    from symposium.schemas import read_jsonl
+
+    run_dir = Path(run_dir)
+    meter = Meter(llm)
+    brief = read_json(path(run_dir, "brief"), Brief)
+    notes = read_jsonl(path(run_dir, "notes"), Note)
+    persp = Perspective(name="fact-checking researcher", focus=focus)
+    pairs = converse(
+        brief.topic,
+        brief,
+        persp,
+        search or make_search(cfg, brief.topic, llm),
+        llm,
+        cfg.research.turns_per_perspective,
+        cfg.research.use_arxiv,
+    )
+    seen = {(n.source_url, n.text) for n in notes}
+    now = utcnow()
+    added = 0
+    for question, p in pairs:
+        if (p.url, p.text) in seen:
+            continue
+        seen.add((p.url, p.text))
+        notes.append(
+            Note(
+                note_id=f"n{len(notes) + 1:03d}",
+                perspective=persp.name,
+                question=question,
+                text=p.text,
+                source_url=p.url,
+                source_title=p.title,
+                retrieved_at=now,
+            )
+        )
+        added += 1
+    out = write_jsonl(path(run_dir, "notes"), notes)
+    return meter.result([out], run_dir, message=f"{added} new notes on '{focus}'")
