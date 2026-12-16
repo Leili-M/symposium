@@ -9,6 +9,7 @@ ends up outside the target length, one more pass per segment lengthens or shorte
 
 from __future__ import annotations
 
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -192,6 +193,10 @@ def write_script(
     return to_script(segs), msg
 
 
+def _sentences(text: str) -> list[str]:
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
+
+
 def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], llm: LLM) -> list[ScriptLine]:
     """Rewrite only the flagged lines. Each rewrite sees the notes the line cites, the
     Fact-Checker's best notes, and a fresh search over all notes (so notes from extra
@@ -208,8 +213,19 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
             continue
         flagged = [c for c in check.claims if c.line_id == req.line_id]
         if line.speaker == "host" and check.round >= 2:
-            drop.add(line.line_id)  # the host states no facts; a second failure means cut it
-            continue
+            # The host states no facts, so after a second failure keep only its questions.
+            # A line with no question is cut, unless that would put two expert lines together.
+            questions = [s for s in _sentences(line.text) if s.endswith("?")]
+            if questions:
+                line.text = " ".join(questions)
+                line.note_ids = []
+                continue
+            i = pos[req.line_id]
+            prev_expert = i > 0 and lines[i - 1].speaker == "expert"
+            next_expert = i + 1 < len(lines) and lines[i + 1].speaker == "expert"
+            if not (prev_expert and next_expert):
+                drop.add(line.line_id)
+                continue
         relevant = [notes[i] for i in line.note_ids if i in notes]
         relevant += [notes[c.best_note_id] for c in flagged if c.best_note_id in notes]
         for c in flagged:

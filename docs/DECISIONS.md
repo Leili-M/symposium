@@ -138,7 +138,8 @@ and samples/voices.wav plays two distinct voices.
 ## 2026-12-16: Revisions see every note
 
 - Notes added by extra research never reached the Writer: `revise()` only looked at the line's own note ids and the Fact-Checker's `best_note_id`, both chosen before the new notes existed. Each revision now also searches all notes for the flagged claim (top 3).
-- A host line flagged again in round 2 or later is cut. The host states no facts, so a line that keeps failing adds nothing.
+- A host line flagged again in round 2 or later keeps only its questions. With no question it is cut, unless cutting it would put two expert lines next to each other; then it is rewritten like any other line. (Cutting whole lines first removed the question that opened a segment.)
 - When the notes do not cover a point, the rewrite says it goes beyond the episode, instead of claiming that nobody knows.
 - Rewrites that mention notes or sources on air are asked again once.
 - The fact-check prompt allows two listed notes together to support a claim.
+- Rerun of Large language models: support 70% -> 95% -> 100%; extra-research notes n032 and n033 are now cited in the final script.

@@ -157,3 +157,26 @@ def test_revise_uses_all_notes_and_cuts_repeat_host_lines():
     out = writer.revise(lines, check, notes, llm)
     assert [x.line_id for x in out] == ["L001", "L002"]
     assert "n002" in seen[0]
+
+
+def test_revise_keeps_host_questions_and_never_joins_expert_lines():
+    from symposium.schemas import FactCheck, RevisionRequest
+
+    llm = LLM(Config.load(fake_llm=True))
+
+    def line(i, speaker, text):
+        return ScriptLine(line_id=f"L00{i}", seg_id="s1", speaker=speaker, text=text)
+
+    lines = [
+        line(1, "expert", "Bias comes from training data."),
+        line(2, "host", "So they are totally safe now. Are there hidden traps?"),
+        line(3, "expert", "Yes, they can repeat stereotypes."),
+        line(4, "host", "That is wild."),
+        line(5, "expert", "And they can make things up."),
+    ]
+    reqs = [RevisionRequest(line_id=i, instruction="fix") for i in ("L002", "L004")]
+    check = FactCheck(round=2, passed=False, support_rate=0.5, revision_requests=reqs)
+    out = writer.revise(lines, check, {}, llm)
+    assert [x.line_id for x in out] == ["L001", "L002", "L003", "L004", "L005"]
+    assert out[1].text == "Are there hidden traps?"
+    assert all(not (a.speaker == b.speaker == "expert") for a, b in zip(out, out[1:], strict=False))
