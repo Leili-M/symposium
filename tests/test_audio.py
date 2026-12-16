@@ -120,7 +120,10 @@ def test_chunk_text_tags_only_speaker_changes():
         S.ScriptLine(line_id="L002", seg_id="s1", speaker="expert", text="Takes over."),
         S.ScriptLine(line_id="L003", seg_id="s1", speaker="expert", text="Hmm... completely."),
     ]
-    assert dt.chunk_text(lines) == "[S1] So gravity just— [S2] Takes over. Hmm... completely."
+    assert (
+        dt.chunk_text(lines)
+        == '[S1] So gravity just— [S2] Takes over. Hmm... <break time="0.3s"/> completely.'
+    )
 
 
 def test_line_starts_from_word_times_or_by_share():

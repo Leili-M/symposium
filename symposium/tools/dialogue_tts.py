@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,6 +36,10 @@ PROMPT_TEXT = {
     ),
 }
 TAG = {"host": "[S1]", "expert": "[S2]"}
+# A '...' inside a line becomes a short silent break, which Dia2 honours; it is not a word,
+# so it does not shift the word count used for line times.
+BREAK = '<break time="0.3s"/>'
+PAUSE_RE = re.compile(r"(\.\.\.|…)\s+(?=\S)")
 
 
 def dia2_dir() -> Path | None:
@@ -88,7 +93,7 @@ def chunk_text(lines: list[ScriptLine]) -> str:
     """'[S1] ... [S2] ...' with a tag only where the speaker changes."""
     parts, last = [], None
     for line in lines:
-        text = line.text.strip()
+        text = PAUSE_RE.sub(lambda m: f"{m.group(0).strip()} {BREAK} ", line.text.strip()).strip()
         parts.append(text if line.speaker == last else f"{TAG[line.speaker]} {text}")
         last = line.speaker
     return " ".join(parts)

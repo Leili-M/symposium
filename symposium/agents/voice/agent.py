@@ -111,9 +111,11 @@ def by_dialogue(lines: list[ScriptLine], run_dir: Path, cfg: Config, voices: dic
     spans: list[tuple[int, int]] = [(0, 0)] * len(lines)
     cursor = 0
     for c_i, (chunk, (wave, words)) in enumerate(zip(chunks, rendered, strict=True)):
-        wave = audio.trim(wave, rate)
+        cut, stop = audio.trim_bounds(wave, rate)
+        wave = wave[cut:stop]  # word times count from the untrimmed start, so shift them
         chunk_lines = [lines[i] for i in chunk.lines]
-        starts = [int(s * rate) for s in dt.line_starts(chunk_lines, words, len(wave) / rate)]
+        found = dt.line_starts(chunk_lines, words, (stop) / rate)
+        starts = [min(len(wave), max(0, int(s * rate) - cut)) for s in found]
         ends = starts[1:] + [len(wave)]
         for i, st, en in zip(chunk.lines, starts, ends, strict=True):
             spans[i] = (cursor + st, cursor + max(st, en))

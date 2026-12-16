@@ -43,7 +43,7 @@ class Dia2Cfg(BaseModel):
     temperature: float = 0.8
     top_k: int = 50
     seed: int = 1
-    cuda_graph: bool = False
+    cuda_graph: bool = True  # about 1.45x real time with voice prompts, against 3.3x without
     chunk_seconds: float = 70.0  # plus about 15 s of voice prompts, under Dia2's 120 s limit
     gap_ms: int = 350  # silence between chunks (segment breaks get the segment pause)
 
