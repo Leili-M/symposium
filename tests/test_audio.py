@@ -136,3 +136,19 @@ def test_line_starts_from_word_times_or_by_share():
     words = [["Is", 0.0], ["it", 0.3], ["curved?", 0.6], ["Yes", 1.5], ["it", 1.8], ["is.", 2.0]]
     assert dt.line_starts(lines, words, 3.0) == [0.0, 1.5]
     assert dt.line_starts(lines, words[:4], 3.0) == [0.0, 1.5]  # mismatch: spread by word count
+
+
+def test_site_exports_player_and_episode(run_dir, tmp_path):
+    import json
+
+    from symposium.tools import site
+
+    out = site.build([run_dir], tmp_path / "site")
+    assert (out / "index.html").exists() and (out / "player.js").exists()
+    index = json.loads((out / "episodes" / "index.json").read_text(encoding="utf-8"))
+    assert [e["id"] for e in index["episodes"]] == [run_dir.name]
+    ep = json.loads((out / "episodes" / run_dir.name / "episode.json").read_text(encoding="utf-8"))
+    assert ep["lines"] and all(x["end"] >= x["start"] for x in ep["lines"])
+    cited = {n for x in ep["lines"] for n in x["cites"]}
+    assert cited == {s["n"] for s in ep["sources"]}
+    assert (out / "episodes" / run_dir.name / "episode.mp3").exists()

@@ -206,3 +206,9 @@ and samples/voices.wav plays two distinct voices.
 - The owner still found the dialogue too orderly: no thinking pauses, no "good question", no hesitation. The Writer now asks for spontaneous speech (an occasional thinking opener before a harder question, '...' pauses, a few 'uh'/'um', self-corrections, the host thinking aloud, very uneven line lengths) without changing facts, and a segment without at least two such markers is asked for again. Dia2 voices these naturally; Kokoro could not.
 - To check later: an automatic speech-recognition pass over the Dia2 audio (Lehmus serves whisper-large-v3) to catch skipped or garbled words.
 - Follow-ups from the laptop: CUDA graphs work together with the voice prompts (about 1.45x real time instead of 3.3x), so `voices.dia2.cuda_graph` is on. A '...' inside a line is sent to Dia2 with a 0.3 s break tag, which it honours. Line times are now shifted by the silence trimmed from the start of each chunk, so they match the audio (needed for lip sync).
+
+## 2026-12-16: Animated web player
+
+- The owner wants the episode shown with two animated characters, like a reference picture of two cartoon podcasters facing each other at microphones, and online. The characters are our own drawings in that style (SVG): the host on the left, the expert on the right, microphones and a live sound wave between them. The picture itself is someone else's work and is not used.
+- The animation runs in the browser instead of rendering a video: the mouth of whoever is speaking (from `timings.json`) opens with the loudness of the audio (Web Audio analyser), with head movement, blinking and a wave coloured by speaker. No GPU or video encoding is needed, and the same page works on GitHub Pages and inside a Django app.
+- `symposium site` exports finished runs (MP3, show notes and one `episode.json` with lines, times, citations and sources) next to the player files.

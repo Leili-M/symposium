@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Symposium</title>
+<link rel="stylesheet" href="player.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./">Symposium</a>
+  <span class="tag">a fact-checked podcast made by a team of agents</span>
+</header>
+
+<main id="app">
+  <section id="library" hidden>
+    <h1>Episodes</h1>
+    <ul id="episodes" class="episodes"></ul>
+  </section>
+
+  <section id="episode" hidden>
+    <div class="head">
+      <h1 id="title"></h1>
+      <p id="hook" class="hook"></p>
+      <p id="facts" class="facts"></p>
+    </div>
+
+    <div class="stage" id="stage">
+      <svg viewBox="0 0 960 420" role="img" aria-label="Two podcast hosts talking at microphones">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f6f1e7"/>
+            <stop offset="1" stop-color="#ece3d2"/>
+          </linearGradient>
+        </defs>
+        <rect width="960" height="420" fill="url(#bg)"/>
+        <g id="wave" transform="translate(480 190)"></g>
+
+        <!-- Host: faces right -->
+        <g id="host" class="person" transform="translate(170 70)">
+          <g class="bob">
+            <path d="M40 350 Q40 250 130 235 Q220 250 225 350 Z" fill="#2f7f7a"/>
+            <path d="M108 236 L130 262 L152 236 Z" fill="#e7b08a"/>
+            <rect x="112" y="200" width="36" height="44" rx="12" fill="#d99a73"/>
+            <g class="head">
+              <ellipse cx="130" cy="140" rx="70" ry="80" fill="#e7b08a"/>
+              <path d="M60 150 Q50 60 130 52 Q215 55 205 130 Q190 92 150 88 Q100 85 82 120 Q70 140 72 175 Z" fill="#3b2620"/>
+              <circle cx="96" cy="58" r="26" fill="#3b2620"/>
+              <ellipse cx="200" cy="150" rx="9" ry="14" fill="#d99a73"/>
+              <g class="eyes">
+                <ellipse class="eye" cx="150" cy="140" rx="7" ry="9" fill="#2b1d18"/>
+                <ellipse class="eye" cx="182" cy="140" rx="6" ry="8" fill="#2b1d18"/>
+              </g>
+              <path d="M140 122 Q152 116 162 122" stroke="#3b2620" stroke-width="4" fill="none" stroke-linecap="round"/>
+              <path d="M174 122 Q184 117 192 122" stroke="#3b2620" stroke-width="4" fill="none" stroke-linecap="round"/>
+              <path d="M178 150 Q186 165 176 170" stroke="#c98763" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <g class="mouth" transform="translate(172 190)">
+                <ellipse class="open" rx="14" ry="2" fill="#7a2d2b"/>
+                <path class="lips" d="M-15 0 Q0 4 15 0" stroke="#a0463f" stroke-width="3" fill="none" stroke-linecap="round"/>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- Expert: faces left -->
+        <g id="expert" class="person" transform="translate(790 70) scale(-1 1)">
+          <g class="bob">
+            <path d="M30 350 Q30 245 130 232 Q230 245 235 350 Z" fill="#33363d"/>
+            <circle cx="130" cy="280" r="4" fill="#d8c27a"/>
+            <circle cx="130" cy="310" r="4" fill="#d8c27a"/>
+            <rect x="110" y="200" width="40" height="44" rx="12" fill="#8a5a3f"/>
+            <g class="head">
+              <ellipse cx="130" cy="140" rx="72" ry="82" fill="#9b6a4c"/>
+              <path d="M70 165 Q75 235 135 238 Q195 232 202 165 Q190 200 135 205 Q80 200 70 165 Z" fill="#2a211d"/>
+              <ellipse cx="62" cy="150" rx="9" ry="15" fill="#8a5a3f"/>
+              <g class="eyes">
+                <ellipse class="eye" cx="150" cy="138" rx="6" ry="8" fill="#1f1714"/>
+                <ellipse class="eye" cx="184" cy="138" rx="5" ry="7" fill="#1f1714"/>
+              </g>
+              <rect x="134" y="124" width="32" height="26" rx="8" fill="none" stroke="#1d1d1d" stroke-width="4"/>
+              <rect x="172" y="124" width="26" height="26" rx="8" fill="none" stroke="#1d1d1d" stroke-width="4"/>
+              <path d="M166 135 L172 135 M134 134 L86 128" stroke="#1d1d1d" stroke-width="4"/>
+              <path d="M138 114 Q152 106 164 113" stroke="#2a211d" stroke-width="5" fill="none" stroke-linecap="round"/>
+              <path d="M176 113 Q186 108 196 113" stroke="#2a211d" stroke-width="5" fill="none" stroke-linecap="round"/>
+              <path d="M180 150 Q190 166 178 172" stroke="#7d5238" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <g class="mouth" transform="translate(172 184)">
+                <ellipse class="open" rx="14" ry="2" fill="#5e1f1d"/>
+                <path class="lips" d="M-15 0 Q0 4 15 0" stroke="#3d2a24" stroke-width="3" fill="none" stroke-linecap="round"/>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- Microphones -->
+        <g fill="#3a3a3a">
+          <g transform="translate(395 300)">
+            <rect x="-4" y="-10" width="8" height="120" fill="#555"/>
+            <rect x="-22" y="-78" width="44" height="74" rx="22"/>
+            <path d="M-22 -40 h44" stroke="#777" stroke-width="3"/>
+            <path d="M-30 -45 Q-30 0 0 4 Q30 0 30 -45" stroke="#555" stroke-width="5" fill="none"/>
+          </g>
+          <g transform="translate(565 300)">
+            <rect x="-4" y="-10" width="8" height="120" fill="#555"/>
+            <rect x="-22" y="-78" width="44" height="74" rx="22"/>
+            <path d="M-22 -40 h44" stroke="#777" stroke-width="3"/>
+            <path d="M-30 -45 Q-30 0 0 4 Q30 0 30 -45" stroke="#555" stroke-width="5" fill="none"/>
+          </g>
+        </g>
+        <text id="who" x="480" y="400" text-anchor="middle" class="who"></text>
+      </svg>
+    </div>
+
+    <div class="controls">
+      <button id="play" class="play" aria-label="Play">▶</button>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+      <span id="time" class="time">0:00</span>
+      <audio id="audio" preload="auto" crossorigin="anonymous"></audio>
+    </div>
+
+    <div class="columns">
+      <div class="script" id="script"></div>
+      <aside class="side">
+        <h2>Fact check</h2>
+        <p id="check"></p>
+        <h2>Sources</h2>
+        <ol id="sources"></ol>
+        <p><a id="notes" href="#">Show notes</a></p>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  Made with <a href="https://github.com/Leili-M/symposium">Symposium</a>. Voices are synthetic; every factual line links to the source it came from.
+</footer>
+<script src="player.js"></script>
+</body>
+</html>

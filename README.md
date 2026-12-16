@@ -108,7 +108,17 @@ symposium make "Black holes" --fake-llm     # offline run with canned answers an
 symposium review "Black holes"              # the same without audio, prints support per round
 symposium agent writer runs/<run folder>    # run one agent again on a copy of a run
 symposium status runs/<run folder>          # every step of a run
+symposium site                              # website with the animated player in site/
 ```
+
+## Web player
+
+`symposium site` builds a static website in `site/`: an animated player where two
+cartoon hosts talk in time with the audio (mouths follow the sound, driven by
+`audio/timings.json`), the script scrolls along with a source link on every factual
+line, and the fact-check result and show notes sit beside it. Preview it with
+`python -m http.server -d site` and open http://localhost:8000. The same folder can be
+published as is on GitHub Pages.
 
 ## Licence
 

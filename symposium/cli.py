@@ -158,6 +158,24 @@ def agent(
 
 
 @app.command()
+def site(
+    runs: list[Path] = typer.Argument(None, help="Run folders to publish (default: every finished run)"),
+    out: Path = typer.Option(Path("site"), "--out", help="Where to write the website"),
+) -> None:
+    """Build the static website (animated player + episodes) for GitHub Pages."""
+    from symposium.pipeline import RUNS_DIR
+    from symposium.tools import site as website
+
+    if runs:
+        chosen = list(runs)
+    else:
+        chosen = sorted(p for p in RUNS_DIR.iterdir() if p.is_dir()) if RUNS_DIR.exists() else []
+    target = website.build(chosen, out)
+    count = len(list((target / "episodes").glob("*/episode.json")))
+    typer.echo(f"Website with {count} episode(s) in {target}. Preview: python -m http.server -d {target}")
+
+
+@app.command()
 def status(run_dir: Path = typer.Argument(..., help="A folder under runs/")) -> None:
     """Show the status of every step of a run."""
     from symposium.pipeline import status as read_status
