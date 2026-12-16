@@ -12,6 +12,7 @@ Later rounds re-check only the lines that were revised and keep the other verdic
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -144,14 +145,17 @@ def check(run_dir: Path, cfg: Config, llm: LLM) -> FactCheck:
     else:
         kept, todo = [], lines
 
-    claims: list[Claim] = list(kept)
-    first_segment = True
-    for seg_id in dict.fromkeys(x.seg_id for x in todo):
+    def check_segment(i: int, seg_id: str) -> list[Claim]:
         seg_lines = [x for x in todo if x.seg_id == seg_id]
         extracted = extract_claims(seg_lines, llm)
-        reject = llm.fake and round_no == 1 and first_segment
-        claims += judge(extracted, by_id, index, llm, reject_first=reject)
-        first_segment = False
+        reject = llm.fake and round_no == 1 and i == 0
+        return judge(extracted, by_id, index, llm, reject_first=reject)
+
+    seg_ids = list(dict.fromkeys(x.seg_id for x in todo))
+    claims: list[Claim] = list(kept)
+    with ThreadPoolExecutor(max_workers=max(1, len(seg_ids))) as pool:  # segments are independent
+        for part in pool.map(check_segment, range(len(seg_ids)), seg_ids):
+            claims += part
 
     order = {x.line_id: i for i, x in enumerate(lines)}
     claims.sort(key=lambda c: order.get(c.line_id, 0))

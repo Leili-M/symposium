@@ -9,6 +9,7 @@ ends up outside the target length, one more pass per segment lengthens or shorte
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -169,13 +170,22 @@ def write_script(
     seg_ids = list(dict.fromkeys(t.seg_id for t in turns))
     by_seg = {s: [t for t in turns if t.seg_id == s] for s in seg_ids}
     per_seg = max(60, target // max(len(seg_ids), 1))
-    segs = [(s, write_segment(by_seg[s], brief, per_seg, llm)) for s in seg_ids]
+    with ThreadPoolExecutor(max_workers=max(1, len(seg_ids))) as pool:  # segments are independent
+        segs = list(
+            zip(
+                seg_ids,
+                pool.map(lambda s: write_segment(by_seg[s], brief, per_seg, llm), seg_ids),
+                strict=True,
+            )
+        )
 
     total = sum(words(x) for _, x in segs)
     passes = 0
     if abs(total - target) > TOLERANCE * target:
         passes = 1
-        segs = [(s, write_segment(by_seg[s], brief, per_seg, llm, current=x)) for s, x in segs]
+        with ThreadPoolExecutor(max_workers=max(1, len(segs))) as pool:
+            redo = pool.map(lambda sx: write_segment(by_seg[sx[0]], brief, per_seg, llm, current=sx[1]), segs)
+            segs = list(zip(seg_ids, redo, strict=True))
         total = sum(words(x) for _, x in segs)
     minutes = total / cfg.audio.words_per_minute
     msg = f"{total} words (~{minutes:.1f} min, target {brief.target_minutes:g}), {passes} length pass(es)"
