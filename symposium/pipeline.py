@@ -10,8 +10,11 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-from symposium.agents import host, producer, researcher, writer
 from symposium.agents.base import path
+from symposium.agents.host import agent as host
+from symposium.agents.producer import agent as producer
+from symposium.agents.researcher import agent as researcher
+from symposium.agents.writer import agent as writer
 from symposium.config import ROOT, Config
 from symposium.llm import LLM
 from symposium.schemas import Manifest, StepResult, read_json, utcnow, write_json
@@ -149,3 +152,62 @@ def make_episode(
 
 def status(run_dir: Path) -> Manifest:
     return read_json(path(run_dir, "manifest"), Manifest)
+
+
+AGENT_STEPS = {
+    "researcher": ("research", "brief.json"),
+    "host": ("dialogue", "outline.json"),
+    "writer": ("write", "dialogue_raw.jsonl"),
+    "factchecker": ("factcheck", "script.jsonl"),
+    "voice": ("voice", "script.jsonl"),
+}
+
+
+def rerun_agent(
+    agent: str, source: Path, *, fake_llm: bool = False, log: Callable[[str], None] = print
+) -> Path:
+    """Run one agent again on a copy of an earlier run folder, so the agent can be checked
+    on its own against the same inputs. The original folder is not touched."""
+    import shutil
+
+    if agent not in AGENT_STEPS:
+        raise ValueError(f"unknown agent {agent!r}; choose from {', '.join(AGENT_STEPS)}")
+    step, needs = AGENT_STEPS[agent]
+    source = Path(source)
+    if not (source / needs).exists():
+        raise FileNotFoundError(f"{source} has no {needs}, which the {agent} needs")
+    n = 1
+    while (target := source.with_name(f"{source.name}__{agent}-{n}")).exists():
+        n += 1
+    shutil.copytree(source, target, ignore=shutil.ignore_patterns("audio"))
+    if agent == "writer":  # write a fresh script instead of revising the old one
+        (target / "factcheck.json").unlink(missing_ok=True)
+    cfg = Config.load(fake_llm=fake_llm)
+    llm = LLM(cfg)
+    manifest = status(target)
+    manifest.steps = [x for x in manifest.steps if x.name == "brief"]
+    p = StepRunner(target, cfg, llm, manifest, log)
+    fn = {
+        "researcher": researcher.run,
+        "host": host.run,
+        "writer": writer.run,
+        "factchecker": _factchecker_run,
+        "voice": _voice_run,
+    }[agent]
+    log(f"{agent} on a copy of {source.name} -> {target.name}")
+    p.step(step, fn)
+    manifest.status = "ok"
+    p.save()
+    return target
+
+
+def _factchecker_run(run_dir, cfg, llm):
+    from symposium.agents.factchecker import agent as factchecker
+
+    return factchecker.run(run_dir, cfg, llm)
+
+
+def _voice_run(run_dir, cfg, llm):
+    from symposium.agents.voice import agent as voice
+
+    return voice.run(run_dir, cfg, llm)

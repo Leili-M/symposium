@@ -16,8 +16,9 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from symposium.agents import expert
 from symposium.agents.base import Meter, path
+from symposium.agents.expert import agent as expert
+from symposium.agents.host.prompts import SYSTEM
 from symposium.config import Config
 from symposium.llm import LLM
 from symposium.schemas import (
@@ -32,16 +33,6 @@ from symposium.schemas import (
     write_jsonl,
 )
 from symposium.tools.notes import NoteIndex
-
-SYSTEM = (
-    "You are the host of a two-person educational podcast called Symposium. You are curious, "
-    "warm and a little playful, and you speak for a listener who is new to the topic. You ask "
-    "one clear question at a time, react briefly to what the expert just said, and keep the "
-    "conversation moving toward the segment's goal. Spoken English, short sentences, no lists "
-    "or markdown. Do not state facts yourself, not even in the opening hook; let the expert explain. "
-    "Never give the expert a name or title (say 'our expert'), and never claim the expert said "
-    "something they did not say."
-)
 
 
 class HostTurn(BaseModel):

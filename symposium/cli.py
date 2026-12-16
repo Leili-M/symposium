@@ -1,4 +1,4 @@
-"""Command line: symposium make | status | llm-test | version."""
+"""Command line: symposium make | review | research | script | agent | status | llm-test | version."""
 
 from __future__ import annotations
 
@@ -138,6 +138,23 @@ def review(
         typer.echo(f"      producer: {m.producer_summary}")
     if not all_ok:
         raise typer.Exit(code=1)
+
+
+@app.command()
+def agent(
+    name: str = typer.Argument(..., help="researcher, host, writer, factchecker or voice"),
+    run_dir: Path = typer.Argument(..., help="An earlier run folder to take the inputs from"),
+    fake_llm: bool = typer.Option(False, "--fake-llm", help="Offline run with canned answers"),
+) -> None:
+    """Run one agent again on a copy of RUN_DIR, to check that agent on its own."""
+    from symposium.pipeline import rerun_agent
+
+    try:
+        target = rerun_agent(name, run_dir, fake_llm=fake_llm)
+    except (ValueError, FileNotFoundError) as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(code=1) from e
+    typer.echo(f"Done: {target}")
 
 
 @app.command()

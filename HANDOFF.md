@@ -31,7 +31,7 @@ Read this first, then docs/PLAN.md, docs/ARCHITECTURE.md, docs/CONTRACTS.md and 
   coffee episode is 7 min 43 s. `symposium script "topic" ...` checks Gate 3.
 - After Gate 3: the host may not name the expert (a run said "Dr. Chen"), states no facts
   even in the hook, and recaps only what was said; "our current notes" is now caught.
-- Phase 2 Researcher (symposium/agents/researcher.py, symposium/tools/search.py): perspective
+- Phase 2 Researcher (symposium/agents/researcher/, symposium/tools/search.py): perspective
   discovery from related Wikipedia articles, concurrent question-answer rounds per
   perspective with Wikipedia + arXiv search and the Lehmus reranker, notes = real source
   passages, outline with 4 to 6 notes per segment. `symposium research "topic" ...` checks

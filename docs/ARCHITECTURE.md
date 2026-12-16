@@ -33,15 +33,44 @@ flowchart TD
 
 | Pattern (Lecture 4) | Where it is used | Code |
 |---|---|---|
-| **Supervisor / hierarchical** (main pattern) | The Producer is a Microsoft Agent Framework agent with seven tools (`run_research`, `add_research`, `write_dialogue`, `write_script`, `check_facts`, `revise_script`, `render_audio`). After each result the model chooses the next tool: after a failed fact check it can revise the script, research a gap first, or accept it. In the Gate 4 runs it added research for two of three topics and not for the third. | `symposium/agents/producer.py` |
+| **Supervisor / hierarchical** (main pattern) | The Producer is a Microsoft Agent Framework agent with seven tools (`run_research`, `add_research`, `write_dialogue`, `write_script`, `check_facts`, `revise_script`, `render_audio`). After each result the model chooses the next tool: after a failed fact check it can revise the script, research a gap first, or accept it. In the Gate 4 runs it added research for two of three topics and not for the third. | `symposium/agents/producer/` |
 | Sequential (inside the supervisor) | Each stage builds on the previous one: research, then dialogue, then script, then fact check, then audio. The tools refuse calls out of order. | `EpisodeTools._need` |
-| Concurrent (inside the supervisor) | The Writer writes the four segments in parallel, and the Fact-Checker checks them in parallel. Fact checking fell from 404 s to 139 s for one episode. | `writer.write_script`, `factchecker.run` |
-| Reflection (agent design pattern) | The Writer's script is checked claim by claim by the Fact-Checker, on a different model, and the flagged lines go back to the Writer. At most two rounds. | `factchecker.py`, `writer.revise` |
+| Concurrent (inside the supervisor) | The Writer writes the four segments in parallel, and the Fact-Checker checks them in parallel. Fact checking fell from 404 s to 139 s for one episode. | `agents/writer/` (`write_script`), `agents/factchecker/` (`run`) |
+| Reflection (agent design pattern) | The Writer's script is checked claim by claim by the Fact-Checker, on a different model, and the flagged lines go back to the Writer. At most two rounds. | `agents/factchecker/`, `agents/writer/` (`revise`) |
 | Tool use (agent design pattern) | The Producer calls its seven tools; the Researcher calls Wikipedia, arXiv, embeddings and the reranker; the Voice agent calls the TTS. | `symposium/tools/` |
 
 The Host and the Expert build the dialogue turn by turn (the Host asks, the Expert
 answers from the notes). This is a fixed two-agent exchange inside the dialogue stage,
 not a separate orchestration pattern.
+
+## Code layout
+
+Every agent has its own folder with its code, its prompts and a README that gives its
+role, model, inputs, outputs and the tools it calls. Shared tools live in
+`symposium/tools/`, the file formats in `symposium/schemas.py`, and the step runner in
+`symposium/pipeline.py`.
+
+```text
+symposium/
+  agents/
+    producer/      agent.py  prompts.py  README.md   supervisor, brief, the seven tools
+    researcher/    agent.py              README.md   perspectives, research, outline
+    host/          agent.py  prompts.py  README.md   questions and links, drives the dialogue
+    expert/        agent.py  prompts.py  README.md   answers from the notes
+    writer/        agent.py  prompts.py  README.md   spoken script, revisions
+    factchecker/   agent.py  prompts.py  README.md   claims and verdicts
+    voice/         agent.py              README.md   TTS, timeline, loudness, MP3
+    base.py                                          helpers shared by the agents
+  tools/           search.py notes.py tts.py audio.py shownotes.py
+  llm.py           the only place that calls the language models
+  pipeline.py      step runner, episode run, single-agent reruns
+  schemas.py       the contracts between agents
+  cli.py           the `symposium` command
+```
+
+Any agent except the Producer can be run on its own against the inputs of an earlier
+run, without touching that run: `symposium agent writer runs/<folder>` copies the folder
+and runs only the Writer on the copy.
 
 ## Agents
 

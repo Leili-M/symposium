@@ -181,3 +181,8 @@ and samples/voices.wav plays two distinct voices.
 - Speaking rate: trimming TTS padding raised the measured rate to about 162 wpm, so a 1,089-word script ran 6:43. `audio.words_per_minute` is now 160 (target about 1,280 words for 8 minutes).
 - The Fact-Checker now also extracts facts that a host question takes for granted ("warping spacetime with a laser?"), which it used to skip as a question.
 - Open: two lines of one episode can contradict each other (horizon vs photon sphere casting the shadow); the Fact-Checker judges lines one by one.
+
+## 2026-12-16: One folder per agent
+
+- Each agent moved from `symposium/agents/<name>.py` to `symposium/agents/<name>/` with `agent.py` (code), `prompts.py` (instructions to the model, where the agent has fixed ones) and `README.md` (role, model, inputs, outputs, tools, how to check it alone). Reviewers can read and test one agent without the rest; Lecture 4's "agent-friendly repos" point the same way. Imports are `from symposium.agents.<name> import agent as <name>`.
+- New `symposium agent <name> <run folder>`: copies an earlier run (without audio) and runs only that agent on the copy, so one agent can be compared against the same inputs.

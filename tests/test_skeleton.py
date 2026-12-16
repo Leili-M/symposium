@@ -58,3 +58,14 @@ def test_run_folders_do_not_collide(tmp_path):
     a = make_episode("Same topic", fake_llm=True, runs_dir=tmp_path, log=lambda m: None)
     b = make_episode("Same topic", fake_llm=True, runs_dir=tmp_path, log=lambda m: None)
     assert a != b and a.parent == b.parent
+
+
+@pytest.mark.parametrize("agent", ["researcher", "host", "writer", "factchecker", "voice"])
+def test_one_agent_can_be_rerun_on_a_copy(run_dir, agent):
+    from symposium.pipeline import rerun_agent
+
+    before = (run_dir / "script.jsonl").read_text(encoding="utf-8")
+    target = rerun_agent(agent, run_dir, fake_llm=True, log=lambda m: None)
+    assert target != run_dir and target.name.startswith(f"{run_dir.name}__{agent}-")
+    assert status(target).steps[-1].status in ("ok", "retry")
+    assert (run_dir / "script.jsonl").read_text(encoding="utf-8") == before  # original untouched

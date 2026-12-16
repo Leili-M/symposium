@@ -29,6 +29,10 @@ the orchestration patterns.
 | Fact-Checker | Checks every claim against the notes and sends unsupported lines back |
 | Voice | Renders each line with Kokoro, adds pauses, normalises loudness, exports MP3 |
 
+Each agent lives in its own folder under `symposium/agents/` with its code, prompts
+and a README (role, model, inputs, outputs, tools). Any agent can be run again on its
+own against an earlier run: `symposium agent writer runs/<folder>`.
+
 The research step follows STORM, the dialogue step follows PodAgent, and evaluation
 follows PodEval. Language models run on the University of Oulu Lehmus AI server; speech
 is generated locally with Kokoro-82M.
@@ -68,6 +72,7 @@ python scripts/voice_test.py                # writes samples/voices.wav and prin
 symposium make "Black holes"                # full episode: MP3, script and show notes (VPN on)
 symposium make "Black holes" --fake-llm     # offline run with canned answers and beeps
 symposium review "Black holes"              # the same without audio, prints support per round
+symposium agent writer runs/<run folder>    # run one agent again on a copy of a run
 symposium status runs/<run folder>          # every step of a run
 ```
 

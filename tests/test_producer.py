@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from symposium.agents import producer
+from symposium.agents.producer import agent as producer
 from symposium.config import Config
 from symposium.llm import LLM
 from symposium.pipeline import StepRunner, new_manifest, new_run_dir
@@ -149,7 +149,7 @@ def test_failed_step_is_reported_and_can_be_retried(tmp_path, monkeypatch):
     run_research()
     write_dialogue()
 
-    from symposium.agents import writer
+    from symposium.agents.writer import agent as writer
 
     real = writer.run
     calls = {"n": 0}
@@ -181,7 +181,7 @@ def test_unchecked_last_revision_is_checked_before_finishing(tmp_path, monkeypat
     tools.check_facts()
     tools.revise_script()
 
-    from symposium.agents import factchecker
+    from symposium.agents.factchecker import agent as factchecker
 
     real = factchecker.run
 

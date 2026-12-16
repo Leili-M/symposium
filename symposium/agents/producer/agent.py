@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from symposium.agents.base import Meter, path
+from symposium.agents.producer.prompts import INSTRUCTIONS
 from symposium.config import Config
 from symposium.llm import LLM, load_env
 from symposium.schemas import Brief, FactCheck, StepResult, read_json, write_json
@@ -44,23 +45,6 @@ def run(run_dir: Path, cfg: Config, llm: LLM, *, topic: str = "", episode_id: st
     brief = make_brief(episode_id or Path(run_dir).name, topic, cfg)
     out = write_json(path(run_dir, "brief"), brief)
     return meter.result([out], Path(run_dir))
-
-
-INSTRUCTIONS = """You are the Producer of Symposium, a podcast made by a team of agents.
-Your job is to deliver a well-sourced episode about the topic in the brief. Use your tools:
-
-1. run_research: the Researcher gathers sourced notes and an outline.
-2. write_dialogue: the Host and the Expert talk through the outline.
-3. write_script: the Writer turns the dialogue into the final script.
-4. check_facts: the Fact-Checker checks every claim against the notes.
-5. If the check fails, read which claims failed. If several failed claims have no note
-   on their subject, call add_research once with a short focus describing that gap, then
-   revise_script; otherwise call revise_script directly. Then call check_facts again.
-   You may revise at most {max_rounds} times; after that, accept the script as it is.
-6. render_audio when the script passed or the revision limit is reached.
-7. Finish with a two-sentence summary of what you decided and why.
-
-Call one tool at a time and read its result before deciding the next step."""
 
 
 def _safe(fn: Callable[..., str]) -> Callable[..., str]:
@@ -243,31 +227,31 @@ class EpisodeTools:
 
 # Lazy imports keep the agent modules independent of each other.
 def _researcher():
-    from symposium.agents import researcher
+    from symposium.agents.researcher import agent as researcher
 
     return researcher
 
 
 def _host():
-    from symposium.agents import host
+    from symposium.agents.host import agent as host
 
     return host
 
 
 def _writer():
-    from symposium.agents import writer
+    from symposium.agents.writer import agent as writer
 
     return writer
 
 
 def _factchecker():
-    from symposium.agents import factchecker
+    from symposium.agents.factchecker import agent as factchecker
 
     return factchecker
 
 
 def _voice():
-    from symposium.agents import voice
+    from symposium.agents.voice import agent as voice
 
     return voice
 

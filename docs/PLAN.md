@@ -56,7 +56,7 @@ Schema version: 1
 - Host agent writes host lines for each outline segment
 
 ## Next step
-- Expert agent: answer from notes only (symposium/agents/expert.py)
+- Expert agent: answer from notes only (symposium/agents/expert/)
 
 ## Open problems
 - Qwen3.8-27B sometimes returns invalid JSON; retry wrapper added in llm.py
@@ -88,8 +88,8 @@ symposium/
 │   ├── llm.py              # Lehmus client, retries, JSON repair, cache, --fake-llm
 │   ├── cache.py            # disk cache keyed by hash of request
 │   ├── tools/              # search.py, notes.py, tts.py, audio.py, lipsync.py
-│   ├── agents/             # producer.py researcher.py host.py expert.py
-│   │                       # writer.py factchecker.py voice.py animator.py
+│   ├── agents/             # one folder per agent: producer/ researcher/ host/ expert/
+│   │                       # writer/ factchecker/ voice/ (agent.py, prompts.py, README.md)
 │   ├── pipeline.py         # orchestration (Microsoft Agent Framework)
 │   └── cli.py              # symposium make | eval | status
 ├── baselines/              # b0_single_prompt.py, b1_prompt_with_sources.py

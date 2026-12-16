@@ -4,7 +4,7 @@ import json
 
 import httpx
 
-from symposium.agents import researcher
+from symposium.agents.researcher import agent as researcher
 from symposium.config import Config
 from symposium.llm import LLM
 from symposium.schemas import Brief, Note, Outline, read_json, read_jsonl, write_json

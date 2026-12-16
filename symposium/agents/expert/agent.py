@@ -12,6 +12,7 @@ import re
 
 from pydantic import BaseModel, Field
 
+from symposium.agents.expert.prompts import SYSTEM
 from symposium.llm import LLM
 from symposium.schemas import Brief, DialogueTurn, Note, Segment
 from symposium.tools.notes import NoteIndex
@@ -21,16 +22,6 @@ META_TALK = re.compile(
     r"\b(provided|given|available|these|the|our|my|current|research)\s+(\w+\s+)?"
     r"(notes|passages|sources|documents|context)\b|\bnote n?\d{3}\b",
     re.IGNORECASE,
-)
-
-SYSTEM = (
-    "You are the expert guest on a two-person podcast. You explain clearly and warmly, "
-    "with concrete examples, in spoken English (short sentences, no lists, no markdown). "
-    "You state a fact only if the research notes you are given support it, and you list "
-    "the ids of the notes you used. If the notes do not answer the question, say briefly "
-    "and naturally that this is not well established or that we don't know, and offer what "
-    "the notes do support instead. Never mention notes, passages, sources or ids in the "
-    "spoken text."
 )
 
 
@@ -81,7 +72,7 @@ def answer(
 
 
 def run(*args, **kwargs):  # pragma: no cover - the dialogue step drives the expert
-    raise RuntimeError("The Expert runs inside the dialogue step: see symposium.agents.host.run")
+    raise RuntimeError("The Expert runs inside the dialogue step: see symposium.agents.host.agent.run")
 
 
 __all__ = ["Answer", "Note", "answer"]

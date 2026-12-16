@@ -70,7 +70,7 @@ def _line(i, speaker, delivery="turn", pause=300):
 
 
 def test_place_overlaps_interruptions_and_backchannels():
-    from symposium.agents.voice import INTERRUPT_MS, place
+    from symposium.agents.voice.agent import INTERRUPT_MS, place
 
     lines = [
         _line(1, "host"),

@@ -2,8 +2,8 @@
 
 import pytest
 
-from symposium.agents import writer
-from symposium.agents.expert import META_TALK
+from symposium.agents.expert.agent import META_TALK
+from symposium.agents.writer import agent as writer
 from symposium.config import Config
 from symposium.llm import LLM
 from symposium.pipeline import run_partial
