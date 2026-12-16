@@ -22,6 +22,9 @@ a broken handoff fails at the boundary instead of somewhere downstream.
 | `audio/timings.json` | `Timings` | Voice | Animator, eval | Start and end time of every line |
 | `manifest.json` | `Manifest` | Producer | eval, `symposium status` | System id, models, config, status of each step, costs |
 
+Each fact-check round is also kept as `factcheck_rounds/round_<n>.json` (same `FactCheck`
+model), so evaluation can compare the first and the last round.
+
 Audio files: `audio/lines/<line_id>.wav` (one per line) and `audio/episode.mp3`
 (`audio/episode.wav` when ffmpeg is missing).
 

@@ -309,7 +309,8 @@ def produce(runner: StepRunner, topic: str, voice: bool = True, async_client=Non
     summary = ""
     try:
         response = asyncio.run(agent.run(task))
-        summary = (response.text or "").strip()
+        texts = [m.text for m in getattr(response, "messages", []) if getattr(m, "text", "")]
+        summary = (texts[-1] if texts else response.text or "").strip()
     except Exception as e:  # noqa: BLE001 - the fixed order below finishes the episode
         summary = f"Producer agent stopped ({type(e).__name__}: {e})"
     if not tools.done >= {"run_research", "write_dialogue", "write_script", "check_facts", "render_audio"}:

@@ -219,10 +219,10 @@ Each phase lists its steps as tasks to tick, then its gate. Tick steps here or i
 
 ### Phase 4: Fact-Checker and Producer (Dec 18, morning)
 
-- [ ] Claim splitting, best-note search, verdict per claim, `factcheck.json`
-- [ ] Writer revision mode that edits only the flagged lines
-- [ ] Producer as a Microsoft Agent Framework manager agent: decides re-research, revision or accept; at most 2 revision rounds
-- [ ] `manifest.json` with costs and step status
+- [x] Claim splitting, best-note search, verdict per claim, `factcheck.json`
+- [x] Writer revision mode that edits only the flagged lines
+- [x] Producer as a Microsoft Agent Framework manager agent: decides re-research, revision or accept; at most 2 revision rounds
+- [x] `manifest.json` with costs and step status
 
 **Gate 4:** on 3 topics, support rate after the loop is higher than before it, and the loop always ends within 2 rounds.
 

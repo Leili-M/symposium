@@ -39,7 +39,7 @@ SYSTEM = (
     "You are a strict fact-checker for a podcast that must only say what its research "
     "supports. Judge each claim only against the notes given with it, never against your own "
     "knowledge. 'supported': a note states the claim (paraphrase is fine, but numbers, dates, "
-    "names, places and causes must match). 'contradicted': a note says something incompatible. "
+    "names, places and causes must match; two of the listed notes together may support it). 'contradicted': a note says something incompatible. "
     "'unsupported': otherwise, including when a note is on a related but different point "
     "(for example the claim is about Europe and the note about the Ottoman Empire)."
 )
@@ -180,6 +180,7 @@ def run(run_dir: Path, cfg: Config, llm: LLM) -> StepResult:
     meter = Meter(llm)
     result = check(run_dir, cfg, llm)
     out = write_json(path(run_dir, "factcheck"), result)
+    write_json(run_dir / "factcheck_rounds" / f"round_{result.round}.json", result)  # history for evaluation
     msg = (
         f"round {result.round}, support {result.support_rate}, {len(result.claims)} claims, "
         f"{len(result.revision_requests)} line(s) flagged"

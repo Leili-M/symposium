@@ -1,21 +1,29 @@
 # Handoff
-Updated: 2026-12-16 16:00 (Europe/Helsinki)
-Active phase: 4 Fact-Checker and Producer
-Last gate passed: Phase 3 (full scripts for 3 topics within ±20% of target length)
+Updated: 2026-12-16 15:45 (Europe/Helsinki)
+Active phase: 5 Voice and end-to-end
+Last gate passed: Phase 4 (support rate rises after the review loop on 3 topics; at most 2 revisions)
 Schema version: 1
 
 Read this first, then docs/PLAN.md, docs/CONTRACTS.md and docs/DECISIONS.md.
 
-## Phase 4 steps
-- [x] Fact-Checker: every line (host too), claim splitting, note search per claim, strict
-      verdicts; lines without claims stay out of the support rate
-- [x] Writer revision mode edits only the flagged lines (host lines become questions)
-- [x] Producer as a Microsoft Agent Framework agent with the specialists as tools; extra
-      research, revision or accept; at most 2 revisions (tests/test_producer.py)
-- [x] manifest.json with costs, step status and the Producer's summary
-- [ ] Gate 4 on the laptop: `symposium review "Black holes" "History of coffee" "Large language models"`
+## Phase 5 steps
+- [ ] tools/tts.py (Kokoro per line, exists), tools/audio.py: pauses, join, loudness to about
+      -16 LUFS, MP3
+- [ ] Voice agent writing audio/episode.mp3 and audio/timings.json (exists; add loudness)
+- [ ] Show notes: Markdown with segment titles and the source list
+- [ ] `make demo` runs a real episode end to end
 
 ## Done this session
+- Phase 4: strict Fact-Checker (every line, claim splitting, per-claim note search, batched
+  verdicts, segments in parallel, each round saved in factcheck_rounds/), Writer revision
+  that keeps answering the host's question, and the Producer as a Microsoft Agent Framework
+  agent with the specialists as tools. Gate 4 passed on the laptop (af38c7d):
+  Black holes 73% -> 96% -> 100%, History of coffee 82% -> 98% -> 98%, Large language models
+  76% -> 82% -> 97%; 2 revisions each; the agent chose extra research for 2 of 3 topics and
+  finished on its own every time. `symposium review "topic" ...` checks Gate 4.
+- After Gate 4 (not yet run against Lehmus): parallel fact-check and writer segments, failed
+  steps reported to the agent for a retry, revisions see the host question they answer,
+  claims may be supported by two notes together.
 - Phase 3: Host and Expert talk turn by turn (dialogue step), the Expert searches all notes
   (tools/notes.py: embeddings + reranker), Writer polishes to the target length.
   Gate 3 passed on the laptop: Black holes 1,113 words (103%), History of coffee 1,080
@@ -47,6 +55,8 @@ Read this first, then docs/PLAN.md, docs/CONTRACTS.md and docs/DECISIONS.md.
   the outline. Replace stub_notes() in symposium/agents/researcher.py.
 
 ## Open problems
+- Part of the support gain can come from deleting content; watch revised answers.
+- Fact-checking took 55 to 75% of a run's time before the parallel change; re-measure.
 - When the Producer becomes an Agent Framework agent (Phase 4), pass
   `default_options={"store": False}` to the agent too, or Lehmus returns 501 after tool calls.
 - First real episode (Qwen/Gemma + Kokoro) ran without errors: 21 LLM calls, 2 min 36 s of

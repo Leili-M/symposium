@@ -128,3 +128,9 @@ and samples/voices.wav plays two distinct voices.
   schema version stays 1.
 - **Host lines that fail the check** are revised into questions or reactions, since the host
   states no facts.
+- **Gate 4 results:** Black holes 73% -> 96% -> 100%, History of coffee 82% -> 98% -> 98%,
+  Large language models 76% -> 82% -> 97%; 2 revisions each; 49 to 75 LLM calls per episode.
+- **Fact-checker model stays Gemma4 31B:** on 9 hand-labelled lines (3 wrong) it caught all 3
+  with the strict prompt; Qwen missed one and Muse flagged every correct line.
+- **Revisions see the previous line** so an expert answer still answers the host's question;
+  in one run a revision had removed the answer and only kept a supported but off-topic line.

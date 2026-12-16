@@ -194,6 +194,7 @@ def write_script(
 
 def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], llm: LLM) -> list[ScriptLine]:
     by_id = {line.line_id: line for line in lines}
+    pos = {line.line_id: i for i, line in enumerate(lines)}
     for req in check.revision_requests:
         line = by_id.get(req.line_id)
         if line is None:
@@ -208,6 +209,14 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
         relevant = [notes[i] for i in line.note_ids if i in notes] + [notes[c.best_note_id] for c in flagged]
         uniq = {n.note_id: n for n in relevant}
         notes_text = "\n".join(f"{n.note_id}: {n.text}" for n in uniq.values()) or "(none)"
+        i = pos[req.line_id]
+        before = lines[i - 1] if i > 0 else None
+        context = (
+            f"It answers this line ({before.speaker}): {before.text}\nThe new line must still answer it "
+            "naturally (if the notes cannot, say briefly that this is not well established).\n"
+            if before is not None and before.speaker != line.speaker
+            else ""
+        )
         prompt = (
             "Rewrite this podcast line so that every fact is supported by the notes: fix a claim "
             "the notes state differently, and drop a claim no note supports. "
@@ -218,7 +227,7 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
             )
             + "Keep the speaker's tone and about the same length. Return the ids of the notes "
             "that support the new line.\n"
-            f"Line ({line.speaker}): {line.text}\n"
+            f"{context}Line ({line.speaker}): {line.text}\n"
             f"Fact-checker: {req.instruction}\nNotes:\n{notes_text}\n"
             'JSON shape: {"text": str, "note_ids": [str]}'
         )
