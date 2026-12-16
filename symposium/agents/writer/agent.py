@@ -120,16 +120,17 @@ def write_segment(
         '"note_ids": [str], "delivery": "turn"|"interrupt"|"backchannel"}]}'
     )
     seg = llm.json("writer", prompt, schema=WSegment, system=SYSTEM, temperature=0.5, fake=fake)
-    lines = fix_delivery(fix_lines(seg.lines, turns))
+    lines = fix_delivery(tidy(fix_lines(seg.lines, turns)))
     if not llm.fake and not lively(lines):
         again = (
             prompt + "\nYour last version read like turns being read out. Rewrite it so it sounds like a "
             "real conversation: at least two backchannels, at least one interruption (the line "
-            "before it ends with '—'), and no line over 40 words.\n"
+            "before it stops mid-sentence with '—'), no two full turns in a row by one speaker, "
+            "and no line over 40 words.\n"
             "Last version:\n" + "\n".join(f"{x.speaker.upper()} [{x.delivery}]: {x.text}" for x in lines)
         )
         seg = llm.json("writer", again, schema=WSegment, system=SYSTEM, temperature=0.6, fake=fake)
-        retry = fix_delivery(fix_lines(seg.lines, turns))
+        retry = fix_delivery(tidy(fix_lines(seg.lines, turns)))
         if lively(retry) or score(retry) > score(lines):
             lines = retry
     return split_long(lines)
@@ -140,9 +141,35 @@ def score(lines: list[WLine]) -> int:
 
 
 def lively(lines: list[WLine]) -> bool:
+    """At least two backchannels and one interruption that really cuts a line off."""
     backs = sum(x.delivery == "backchannel" for x in lines)
-    cuts = sum(x.delivery == "interrupt" for x in lines)
+    main = [x for x in lines if x.delivery != "backchannel"]
+    cuts = sum(
+        b.delivery == "interrupt" and a.text.rstrip().endswith(DASHES)
+        for a, b in zip(main, main[1:], strict=False)
+    )
     return backs >= 2 and cuts >= 1
+
+
+DASHES = ("—", "–", "--", "-")
+
+
+def tidy(lines: list[WLine]) -> list[WLine]:
+    """Mechanical fixes after the model: a line never starts with a dash (that belongs at the
+    end of the line that was cut off), and two full turns in a row by the same speaker are
+    joined into one line (split_long may split it again with a backchannel)."""
+    out: list[WLine] = []
+    for line in lines:
+        text = line.text.lstrip("—–- ").strip()
+        if text != line.text.strip() and text:
+            line.text = text[0].upper() + text[1:]
+        prev = next((x for x in reversed(out) if x.delivery != "backchannel"), None)
+        if prev is not None and out[-1] is prev and prev.speaker == line.speaker and line.delivery == "turn":
+            prev.text = f"{prev.text.rstrip()} {line.text}"
+            prev.note_ids = list(dict.fromkeys(prev.note_ids + line.note_ids))
+            continue
+        out.append(line)
+    return out
 
 
 def split_long(lines: list[WLine]) -> list[WLine]:

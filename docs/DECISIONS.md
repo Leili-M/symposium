@@ -186,3 +186,8 @@ and samples/voices.wav plays two distinct voices.
 
 - Each agent moved from `symposium/agents/<name>.py` to `symposium/agents/<name>/` with `agent.py` (code), `prompts.py` (instructions to the model, where the agent has fixed ones) and `README.md` (role, model, inputs, outputs, tools, how to check it alone). Reviewers can read and test one agent without the rest; Lecture 4's "agent-friendly repos" point the same way. Imports are `from symposium.agents.<name> import agent as <name>`.
 - New `symposium agent <name> <run folder>`: copies an earlier run (without audio) and runs only that agent on the copy, so one agent can be compared against the same inputs.
+
+## 2026-12-16: Conversation rhythm, second pass
+
+- d5a7fab run (Black holes): 7:49, -16.4 LUFS / -2.1 dBTP on the MP3, support 73% -> 97% -> 100%, 62 lines with 5 interruptions and 9 backchannels spread over all four segments (before: 27 lines, 1 and 2, all in the last segment).
+- Remaining problems and fixes: no interrupted line actually stopped mid-sentence, so a segment now only counts as lively if an interruption follows a line ending in a dash; a dash at the start of a line is moved off; two full turns in a row by one speaker are joined (and split again with a backchannel if long); the prompt forbids the expert asking and answering its own question, repeating a point, deferring a point and then explaining it, and "Exactly" before a disagreement.

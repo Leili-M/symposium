@@ -245,3 +245,21 @@ def test_long_expert_lines_are_split_with_a_backchannel():
     assert out[2].delivery == "backchannel" and out[2].speaker == "host"
     assert " ".join(x.text for x in experts) == long
     assert writer.fix_delivery(out)[2].delivery == "backchannel"
+
+
+def test_tidy_moves_dashes_and_joins_repeat_turns():
+    lines = [
+        writer.WLine(speaker="expert", text="Some say it escapes.", note_ids=["n1"]),
+        writer.WLine(speaker="host", text="Or stays inside?", delivery="interrupt"),
+        writer.WLine(speaker="expert", text="—while others say it stays.", note_ids=["n2"]),
+        writer.WLine(speaker="expert", text="Nobody is sure.", note_ids=["n2", "n3"]),
+        writer.WLine(speaker="host", text="Mm-hm.", delivery="backchannel"),
+        writer.WLine(speaker="expert", text="It is open.", note_ids=["n3"]),
+    ]
+    out = writer.tidy(lines)
+    assert out[2].text == "While others say it stays. Nobody is sure." and out[2].note_ids == ["n2", "n3"]
+    assert [x.text for x in out[3:]] == ["Mm-hm.", "It is open."]  # a backchannel in between keeps them apart
+    assert not writer.lively(out)  # no line is really cut off with a dash
+    out[0].text = "Some say it—"
+    out += [writer.WLine(speaker="host", text="Right.", delivery="backchannel")]
+    assert writer.lively(writer.fix_delivery(out))
