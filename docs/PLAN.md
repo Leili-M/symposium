@@ -231,11 +231,13 @@ Each phase lists its steps as tasks to tick, then its gate. Tick steps here or i
 - [x] `tools/tts.py` (Kokoro per line), `tools/audio.py` (pauses, join, loudness to about −16 LUFS, MP3)
 - [x] Voice agent writing `audio/episode.mp3` and `audio/timings.json`
 - [x] Show notes: Markdown with segment titles and the source list
-- [ ] `make demo` runs a real episode end to end
+- [x] `make demo` runs a real episode end to end (`symposium make "Black holes"`)
+- [x] Natural dialogue: spontaneous Writer and the Dia2 two-speaker voice engine (Kokoro as fallback)
+- [ ] Owner listens to the full Dia2 episode (Gate 5)
 
 **Gate 5:** `symposium make "Black holes"` (real LLMs, on VPN) produces a listenable MP3 of about 8 minutes with show notes. This is the minimum submittable system.
 
-### Phase 6: Evaluation (Dec 19 to 20)
+### Phase 6: Evaluation (Dec 17 to 20)
 
 - [ ] `eval/topics.csv` from Real-Pod (51 topics, 17 categories)
 - [ ] Baselines B0 and B1 writing the same `script.jsonl` format
@@ -261,7 +263,9 @@ Each phase lists its steps as tasks to tick, then its gate. Tick steps here or i
 
 ### Phase 8: Stretch (only after Gate 6)
 
-- [ ] Django web app (owner's request, before the Animator): topic form, live progress from `manifest.json`, episode page with player, script synced to `audio/timings.json` with clickable sources, show notes and fact-check result, and a library of episodes. Generation needs Lehmus (university VPN), so the public deployment serves finished episodes, and new episodes are made where the VPN is available.
+- [x] Animated web player (`web/player/`, `symposium site`): two original cartoon hosts whose mouths follow the audio, script with sources; runs in the browser, no video render (replaces the Rhubarb/MP4 Animator below)
+- [ ] Public page for finished episodes (GitHub Pages or a free server; owner to choose)
+- [ ] Django web app (owner's request): topic form, live progress from `manifest.json`, episode page with player, script synced to `audio/timings.json` with clickable sources, show notes and fact-check result, and a library of episodes. Generation needs Lehmus (university VPN), so the public deployment serves finished episodes, and new episodes are made where the VPN is available.
 - [ ] Animator: two character images with 6 mouth shapes each, Rhubarb Lip Sync per speaker, frames assembled with ffmpeg into `video/episode.mp4`
 - [ ] Persian episode with another open TTS model (product, not graded)
 
@@ -273,18 +277,26 @@ Paste this, with the repository link, when handing the work to a session that ha
 
 ```text
 You are continuing the Symposium project: a multi-agent system that turns a topic into a
-sourced two-person podcast (University of Oulu AI Engineering final project, deadline
-22 December 2026). Repository: <GitHub link>.
+sourced, natural-sounding two-person podcast (University of Oulu AI Engineering final
+project, deadline 22 December 2026). Repository: https://github.com/Leili-M/symposium
 
 Before doing anything:
-1. Read HANDOFF.md, then docs/PLAN.md, docs/CONTRACTS.md, docs/DECISIONS.md.
-2. Run `make check` and `symposium make "Black holes" --fake-llm`, and tell me if either fails.
-3. Tell me in two sentences which phase is active and what the next step is.
+1. Read HANDOFF.md, then docs/PLAN.md, docs/ARCHITECTURE.md, docs/CONTRACTS.md and
+   docs/DECISIONS.md.
+2. Run `python -m pytest -q` and `symposium make "Black holes" --fake-llm`, and tell me
+   if either fails.
+3. Tell me in two sentences which phase is active and what the next step is, and list the
+   open decisions from HANDOFF.md.
 
 Rules:
+- Everything in the repository is in English: code, comments, docs, commit messages.
+- Commit messages are short and natural, describing the change; no phase or gate numbers.
 - Do not change any file format in docs/CONTRACTS.md or symposium/schemas.py unless I agree;
-  if a change is needed, bump schema_version and update both files and DECISIONS.md.
-- Agents call the API only through symposium/llm.py. Never print or commit the API key.
-- Keep `symposium make --fake-llm` working after every change.
-- Finish every session by updating HANDOFF.md (done, next step, open problems).
+  if a change is needed, bump SCHEMA_VERSION and update both files and DECISIONS.md.
+- Agents call the language models only through symposium/llm.py. Never print or commit
+  .env, the API key, voice recordings, runs/ or site/.
+- Real runs need the university VPN and happen on my Windows laptop; the GPU voice engine
+  (Dia2) is there too. Keep `symposium make --fake-llm` and the tests working offline.
+- Log every decision and every measured result in docs/DECISIONS.md, and finish every
+  session by updating HANDOFF.md (done, next steps, open problems, open decisions).
 ```
