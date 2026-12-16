@@ -108,7 +108,7 @@ Audio files: `audio/lines/<line_id>.wav` (one per line) and `audio/episode.mp3`
 | Field | Type | Notes |
 |---|---|---|
 | `sample_rate` | int | 24000 |
-| `voices` | dict | `{"host": "af_sarah", "expert": "am_michael"}` |
+| `voices` | dict | `{"host": "af_sarah", "expert": "am_michael", "engine": "dia2"}`; engine is `dia2`, `kokoro` or `tone` |
 | `lines[]` | `line_id`, `speaker`, `start_s`, `end_s`, `file` | Times in seconds from the episode start |
 | `duration_s` | float or null | Length of the finished episode |
 | `loudness_lufs` | float or null | Integrated loudness of the finished episode (target `audio.target_lufs`) |

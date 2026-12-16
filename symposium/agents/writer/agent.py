@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from symposium.agents.base import Meter, path
 from symposium.agents.expert.agent import META_TALK
-from symposium.agents.writer.prompts import DELIVERY_HELP, SYSTEM
+from symposium.agents.writer.prompts import DELIVERY_HELP, SPONTANEOUS, SYSTEM
 from symposium.config import Config
 from symposium.llm import LLM, overlap_score
 from symposium.schemas import (
@@ -115,7 +115,7 @@ def write_segment(
         f"Topic: {brief.topic} ({brief.audience} audience, {brief.style} style).\n"
         f"Raw conversation (expert turns show their note ids):\n{raw}\n\n{task}\n"
         f"Styles: {', '.join(STYLES)}. Give each expert line that states a fact the note ids it "
-        f"relies on.\n{DELIVERY_HELP}\n"
+        f"relies on.\n{SPONTANEOUS}\n{DELIVERY_HELP}\n"
         'JSON shape: {"lines": [{"speaker": "host"|"expert", "text": str, "style": str, '
         '"note_ids": [str], "delivery": "turn"|"interrupt"|"backchannel"}]}'
     )
@@ -126,7 +126,8 @@ def write_segment(
             prompt + "\nYour last version read like turns being read out. Rewrite it so it sounds like a "
             "real conversation: at least two backchannels, at least one interruption (the line "
             "before it stops mid-sentence with '—'), no two full turns in a row by one speaker, "
-            "and no line over 40 words.\n"
+            "pauses and hesitations ('...', 'uh', 'hmm, good question') in a few lines, and no "
+            "line over 40 words.\n"
             "Last version:\n" + "\n".join(f"{x.speaker.upper()} [{x.delivery}]: {x.text}" for x in lines)
         )
         seg = llm.json("writer", again, schema=WSegment, system=SYSTEM, temperature=0.6, fake=fake)
@@ -148,9 +149,11 @@ def lively(lines: list[WLine]) -> bool:
         b.delivery == "interrupt" and a.text.rstrip().endswith(DASHES)
         for a, b in zip(main, main[1:], strict=False)
     )
-    return backs >= 2 and cuts >= 1
+    loose = sum(bool(SPONTANEOUS_RE.search(x.text)) for x in lines)
+    return backs >= 2 and cuts >= 1 and loose >= 2
 
 
+SPONTANEOUS_RE = re.compile(r"\.\.\.|…|\b(uh|um|hmm|well|I mean)\b", re.IGNORECASE)
 DASHES = ("—", "–", "--", "-")
 
 

@@ -14,6 +14,7 @@ dialogue:
 factcheck:
   max_rounds: 2
 voices:
+  engine: auto              # auto: Dia2 when SYMPOSIUM_DIA2_DIR points to an install, else Kokoro
   host: af_sarah
   expert: am_michael
   lang_code: a              # Kokoro: a = American English, b = British English

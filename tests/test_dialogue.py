@@ -262,6 +262,9 @@ def test_tidy_moves_dashes_and_joins_repeat_turns():
     assert not writer.lively(out)  # no line is really cut off with a dash
     out[0].text = "Some say it—"
     out += [writer.WLine(speaker="host", text="Right.", delivery="backchannel")]
+    assert not writer.lively(writer.fix_delivery(out))  # still reads like prose
+    out[2].text = "Hmm... while others say it stays. Nobody is, uh, sure."
+    out[4].text = "Well... it is open."
     assert writer.lively(writer.fix_delivery(out))
 
 

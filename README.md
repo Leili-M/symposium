@@ -57,6 +57,23 @@ make setup                       # or: pip install -e ".[dev]"
 cp .env.example .env             # then put your Lehmus key and base URL in .env
 ```
 
+### Optional: natural dialogue voices with Dia2
+
+Kokoro reads each line on its own, which sounds like turns being read out. For a real
+conversation feel, install [Dia2](https://github.com/nari-labs/dia2) (Apache 2.0, needs an
+NVIDIA GPU; the 1B model fits in 4 GB) in a folder of its own, then point Symposium to it:
+
+```bash
+git clone https://github.com/nari-labs/dia2 ../dia2
+cd ../dia2 && uv sync --python 3.13 && cd -
+echo "SYMPOSIUM_DIA2_DIR=../dia2" >> .env    # use the full path on Windows
+```
+
+With `voices.engine: auto` (the default) the Voice agent uses Dia2 when it finds it and
+Kokoro otherwise. Dia2 renders about a minute of conversation at a time, with short
+Kokoro voice prompts so the host and expert keep their voices. An 8-minute episode takes
+roughly 10 to 25 minutes on a laptop GPU.
+
 ## Check the setup
 
 ```bash

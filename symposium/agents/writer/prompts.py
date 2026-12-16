@@ -15,6 +15,17 @@ SYSTEM = (
     "nobody mentions notes, sources or ids."
 )
 
+SPONTANEOUS = (
+    "Make it sound unscripted, the way people think while they talk. The expert sometimes "
+    "takes a moment before a harder question ('Hmm... that's a good question.', 'Okay, so...', "
+    "'Right, so the thing is...'), not before every answer and never the same opener twice in "
+    "a segment. Use '...' for a short pause in the middle of a thought, a few 'uh' or 'um' "
+    "(about one in every three or four lines, never two in one line), the odd self-correction "
+    "('it's about, well, roughly...'), and the host thinking aloud before a question ('So "
+    "wait, if that's true, then...'). Vary line length a lot: some lines are two or three "
+    "words. None of this may add or change a fact."
+)
+
 DELIVERY_HELP = (
     "Keep every line under about 40 words: split a long explanation into several expert "
     "lines with short host reactions or questions in between. "

@@ -34,11 +34,27 @@ class FactcheckCfg(BaseModel):
     max_rounds: int = 2
 
 
+class Dia2Cfg(BaseModel):
+    """Dia2 dialogue TTS, run from its own folder (set SYMPOSIUM_DIA2_DIR in .env)."""
+
+    model: str = "nari-labs/Dia2-1B"
+    device: str = "cuda"
+    cfg: float = 6.0
+    temperature: float = 0.8
+    top_k: int = 50
+    seed: int = 1
+    cuda_graph: bool = False
+    chunk_seconds: float = 70.0  # plus about 15 s of voice prompts, under Dia2's 120 s limit
+    gap_ms: int = 350  # silence between chunks (segment breaks get the segment pause)
+
+
 class VoicesCfg(BaseModel):
+    engine: str = "auto"  # auto (Dia2 when installed, else Kokoro), dia2 or kokoro
     host: str = "af_sarah"
     expert: str = "am_michael"
     lang_code: str = "a"
     sample_rate: int = 24000
+    dia2: Dia2Cfg = Dia2Cfg()
 
 
 class AudioCfg(BaseModel):

@@ -93,3 +93,43 @@ def test_place_overlaps_interruptions_and_backchannels():
 def test_trim_removes_padding():
     clip = np.concatenate([np.zeros(RATE), noise(1, 0.3), np.zeros(RATE)])
     assert len(audio.trim(clip, RATE)) < 1.2 * RATE
+
+
+def test_dialogue_chunks_follow_segments_and_length():
+    from symposium.tools import dialogue_tts as dt
+
+    def ln(i, seg, speaker, words):
+        return S.ScriptLine(line_id=f"L{i:03d}", seg_id=seg, speaker=speaker, text=" ".join(["word"] * words))
+
+    lines = [
+        ln(1, "s1", "host", 10),
+        ln(2, "s1", "expert", 100),
+        ln(3, "s1", "host", 100),
+        ln(4, "s2", "expert", 5),
+    ]
+    chunks = dt.make_chunks(lines, words_per_minute=160, max_seconds=60)  # 160 words per chunk
+    assert [c.lines for c in chunks] == [[0, 1], [2], [3]]
+    assert chunks[0].text.startswith("[S1] word") and "[S2] word" in chunks[0].text
+
+
+def test_chunk_text_tags_only_speaker_changes():
+    from symposium.tools import dialogue_tts as dt
+
+    lines = [
+        S.ScriptLine(line_id="L001", seg_id="s1", speaker="host", text="So gravity just—"),
+        S.ScriptLine(line_id="L002", seg_id="s1", speaker="expert", text="Takes over."),
+        S.ScriptLine(line_id="L003", seg_id="s1", speaker="expert", text="Hmm... completely."),
+    ]
+    assert dt.chunk_text(lines) == "[S1] So gravity just— [S2] Takes over. Hmm... completely."
+
+
+def test_line_starts_from_word_times_or_by_share():
+    from symposium.tools import dialogue_tts as dt
+
+    lines = [
+        S.ScriptLine(line_id="L001", seg_id="s1", speaker="host", text="Is it: curved?"),
+        S.ScriptLine(line_id="L002", seg_id="s1", speaker="expert", text="Yes it is."),
+    ]
+    words = [["Is", 0.0], ["it", 0.3], ["curved?", 0.6], ["Yes", 1.5], ["it", 1.8], ["is.", 2.0]]
+    assert dt.line_starts(lines, words, 3.0) == [0.0, 1.5]
+    assert dt.line_starts(lines, words[:4], 3.0) == [0.0, 1.5]  # mismatch: spread by word count
