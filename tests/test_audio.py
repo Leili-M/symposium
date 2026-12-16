@@ -61,3 +61,33 @@ def test_show_notes_list_segments_and_cited_sources(run_dir):
     assert cited and all(url in md for url in cited)
     assert "## Fact check" in md and "**0:00**" in md
     assert all(seg.takeaway not in md for seg in outline.segments)  # unchecked outline text stays out
+
+
+def _line(i, speaker, delivery="turn", pause=300):
+    return S.ScriptLine(
+        line_id=f"L{i:03d}", seg_id="s1", speaker=speaker, text="x", delivery=delivery, pause_after_ms=pause
+    )
+
+
+def test_place_overlaps_interruptions_and_backchannels():
+    from symposium.agents.voice import INTERRUPT_MS, place
+
+    lines = [
+        _line(1, "host"),
+        _line(2, "expert"),
+        _line(3, "host", "backchannel"),
+        _line(4, "host", "interrupt"),
+        _line(5, "expert"),
+    ]
+    n = RATE  # every clip one second
+    starts = place(lines, [n, 2 * n, n // 4, n, n], RATE)
+    pause = int(RATE * 0.3)
+    assert starts[1] == n + pause  # a normal turn waits for the pause
+    assert starts[1] < starts[2] < starts[1] + 2 * n  # the backchannel sits under the expert line
+    assert starts[3] == starts[1] + 2 * n - int(RATE * INTERRUPT_MS / 1000)  # cuts in before it ends
+    assert starts[4] == starts[3] + n + pause  # the backchannel did not move the timeline
+
+
+def test_trim_removes_padding():
+    clip = np.concatenate([np.zeros(RATE), noise(1, 0.3), np.zeros(RATE)])
+    assert len(audio.trim(clip, RATE)) < 1.2 * RATE

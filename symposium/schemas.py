@@ -14,10 +14,13 @@ from typing import Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 Speaker = Literal["host", "expert"]
 Style = Literal["neutral", "curious", "excited", "surprised", "thoughtful", "laughing", "serious"]
+# How a line enters the conversation: after the previous one, cutting into it, or as a
+# short "mm-hm" from the listener under the other speaker's line.
+Delivery = Literal["turn", "interrupt", "backchannel"]
 Verdict = Literal["supported", "unsupported", "contradicted", "not_factual"]
 SystemId = Literal["B0", "B1", "D", "A1", "A2", "A3"]
 Audience = Literal["beginner", "expert"]
@@ -110,6 +113,7 @@ class ScriptLine(Contract):
     style: Style = "neutral"
     pause_after_ms: int = Field(default=300, ge=0, le=5000)
     note_ids: list[str] = Field(default_factory=list)
+    delivery: Delivery = "turn"
 
 
 # factcheck.json -----------------------------------------------------------------------

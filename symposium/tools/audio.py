@@ -114,3 +114,16 @@ def match_speakers(clips: dict[str, list[np.ndarray]], rate: int, target_lufs: f
         level = loudness(np.concatenate(parts), rate) if parts else None
         gains[speaker] = 0.0 if level is None else target_lufs - level
     return gains
+
+
+def trim(audio: np.ndarray, rate: int, threshold_db: float = -45.0, keep_ms: int = 40) -> np.ndarray:
+    """Cut leading and trailing near-silence (TTS engines pad each clip), keeping a short
+    margin, so pauses and overlaps between lines are what the script asks for."""
+    if len(audio) == 0:
+        return audio
+    level = 10 ** (threshold_db / 20) * max(float(np.max(np.abs(audio))), 1e-9)
+    loud = np.flatnonzero(np.abs(audio) > level)
+    if len(loud) == 0:
+        return audio
+    keep = int(rate * keep_ms / 1000)
+    return audio[max(0, loud[0] - keep) : loud[-1] + keep + 1]

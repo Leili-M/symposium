@@ -216,3 +216,17 @@ def test_host_reply_is_revisited_after_the_expert_line_changes():
     assert (
         seen and "Venice in 1645? So late!" in seen[0] and "Corrected expert line: Venice in 1640." in seen[0]
     )
+
+
+def test_fix_delivery_drops_deliveries_that_do_not_fit():
+    lines = [
+        writer.WLine(speaker="host", text="So what is it?", delivery="interrupt"),
+        writer.WLine(speaker="expert", text="It is a region of space where—"),
+        writer.WLine(speaker="host", text="Mm-hm.", delivery="backchannel"),
+        writer.WLine(speaker="host", text="Wait, nothing escapes?", delivery="interrupt"),
+        writer.WLine(
+            speaker="expert", text="This is far too long for a backchannel.", delivery="backchannel"
+        ),
+    ]
+    out = writer.fix_delivery(lines)
+    assert [x.delivery for x in out] == ["turn", "turn", "backchannel", "interrupt", "turn"]

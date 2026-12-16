@@ -167,3 +167,11 @@ and samples/voices.wav plays two distinct voices.
 - Fix: normalisation now repeats gain and limiting until the level is within 0.2 LU of -16 LUFS, and keeps the true peak (4x oversampled) under -2 dBTP, which leaves room for the MP3 encoder.
 - Show notes list segment titles with start times only. The outline's takeaways were never fact-checked and could mention things the episode does not say.
 - Two script problems seen in the coffee episode: an expert line said "in these notes" without being flagged, and a host reply kept a date the revised expert line no longer said. The Writer now rewords any line that talks about notes or sources, after writing and after each revision, and after changing an expert line it checks that the host's next reply still fits.
+
+## 2026-12-16: More natural conversation (schema version 2)
+
+- Listening to the first episode, the owner found the dialogue too scripted: strict turn-taking with even gaps. Real conversations overlap.
+- `ScriptLine` gains `delivery`: `turn`, `interrupt` or `backchannel` (schema version 2; old runs read as `turn`). The Writer is asked for fillers, false starts, short laughs, finishing each other's thoughts, two or three backchannels and one or two interruptions per segment. `fix_delivery` turns a delivery back into `turn` where it does not fit (a backchannel longer than four words or from the same speaker, an interruption of one's own line, a segment's first line).
+- Voice places lines on one timeline instead of joining them: an interruption starts 350 ms before the line it cuts into ends; a backchannel plays 7 dB quieter about 60% into the other speaker's line and does not move the timeline. TTS padding is trimmed from every clip, and pauses get a repeatable ±120 ms jitter so turn-taking does not sound metronomic.
+- Per-line WAVs now hold each voice on its own, at its level in the episode, for lip sync later.
+- The owner asked about cloning their own voice. Kokoro cannot clone. Candidates: Chatterbox Turbo (MIT, zero-shot cloning, tags such as [laugh]) and Kyutai Pocket TTS (100M, real time on CPU). Planned as an optional voice engine; Kokoro stays the default so evaluation is repeatable. Voice recordings stay out of the repository.

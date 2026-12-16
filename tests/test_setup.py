@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_package_version():
-    assert symposium.SCHEMA_VERSION == 1
+    assert symposium.SCHEMA_VERSION == 2
 
 
 def test_configs_parse():

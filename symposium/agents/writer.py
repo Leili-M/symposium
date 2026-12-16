@@ -2,9 +2,10 @@
 Fact-Checker flags.
 
 Script mode, one LLM call per segment: smooth the wording into natural speech, split long
-answers, add short reactions, pick a style per line, and keep every factual expert line
-tied to its note ids. Facts may come only from the expert's raw turns. If the episode
-ends up outside the target length, one more pass per segment lengthens or shortens it.
+answers, add short reactions, interruptions and listener backchannels ("mm-hm"), pick a
+style per line, and keep every factual expert line tied to its note ids. Facts may come
+only from the expert's raw turns. If the episode ends up outside the target length, one
+more pass per segment lengthens or shortens it.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from symposium.llm import LLM, overlap_score
 from symposium.schemas import (
     STYLES,
     Brief,
+    Delivery,
     DialogueTurn,
     FactCheck,
     Note,
@@ -47,14 +49,26 @@ SEGMENT_PAUSE_MS = 900
 TOLERANCE = 0.15  # aim inside ±15% so the ±20% gate has room
 
 SYSTEM = (
-    "You are the script writer of a two-person podcast (HOST and EXPERT). You turn a raw "
-    "conversation into natural, lively spoken dialogue: contractions, short sentences, the "
-    "odd 'right?' or 'wow', no lists or markdown, no stage directions. You never add facts "
-    "that are not in the expert's raw turns, and every line that states a fact keeps the "
-    "note ids of the raw turn it came from. The host states no facts and never refers to "
-    "something as said earlier unless it was. Nobody on air has a name, and nobody mentions "
-    "notes, sources or ids."
+    "You are the script writer of a two-person podcast (HOST and EXPERT). You write the way "
+    "two people really talk, not the way they read: contractions, short sentences, fillers "
+    "now and then ('I mean', 'you know', 'so'), the odd false start, a short laugh ('Ha!'), "
+    "one person cutting in or finishing the other's thought, and quick reactions from the "
+    "listener ('Mm-hm', 'Right', 'Wait, really?'). No lists or markdown, no stage directions. "
+    "You never add facts that are not in the expert's raw turns, and every line that states "
+    "a fact keeps the note ids of the raw turn it came from. The host states no facts and "
+    "never refers to something as said earlier unless it was. Nobody on air has a name, and "
+    "nobody mentions notes, sources or ids."
 )
+
+DELIVERY_HELP = (
+    "Each line has a delivery. 'turn': a normal turn. 'interrupt': the speaker cuts in before "
+    "the other has finished; end the previous line mid-thought with '—'. 'backchannel': one "
+    "to three words from the listener ('Mm-hm.', 'Right.', 'Yeah.', 'Huh.'), heard quietly "
+    "under the previous line; the other speaker may then carry on. In each segment use two "
+    "or three backchannels and one or two interruptions, where they feel natural; keep most "
+    "lines as turns."
+)
+MAX_BACKCHANNEL_WORDS = 4
 
 
 class WLine(BaseModel):
@@ -62,6 +76,7 @@ class WLine(BaseModel):
     text: str
     style: Style = "neutral"
     note_ids: list[str] = Field(default_factory=list)
+    delivery: Delivery = "turn"
 
 
 class WSegment(BaseModel):
@@ -116,8 +131,9 @@ def write_segment(
         f"Topic: {brief.topic} ({brief.audience} audience, {brief.style} style).\n"
         f"Raw conversation (expert turns show their note ids):\n{raw}\n\n{task}\n"
         f"Styles: {', '.join(STYLES)}. Give each expert line that states a fact the note ids it "
-        "relies on.\n"
-        'JSON shape: {"lines": [{"speaker": "host"|"expert", "text": str, "style": str, "note_ids": [str]}]}'
+        f"relies on.\n{DELIVERY_HELP}\n"
+        'JSON shape: {"lines": [{"speaker": "host"|"expert", "text": str, "style": str, '
+        '"note_ids": [str], "delivery": "turn"|"interrupt"|"backchannel"}]}'
     )
     seg = llm.json("writer", prompt, schema=WSegment, system=SYSTEM, temperature=0.5, fake=fake)
     return fix_lines(seg.lines, turns)
@@ -139,26 +155,54 @@ def fix_lines(lines: list[WLine], turns: list[DialogueTurn]) -> list[WLine]:
             best = max(expert_turns, key=lambda t: overlap_score(text, t.text))
             if overlap_score(text, best.text) >= 0.3:
                 line.note_ids = list(best.note_ids)
-        if line.speaker == "host":
+        if line.speaker == "host" or line.delivery == "backchannel":
             line.note_ids = []
         out.append(line)
     return out
 
 
+def fix_delivery(lines: list) -> list:
+    """Keep only deliveries that make sense: a backchannel is a few words from the speaker
+    who is listening, an interruption cuts into the other speaker's line, and a segment's
+    first line is a normal turn. Works on WLine and ScriptLine."""
+    main = None  # the last line that is not a backchannel
+    for line in lines:
+        other = main is not None and main.speaker != line.speaker
+        if line.delivery == "backchannel":
+            if not (other and len(line.text.split()) <= MAX_BACKCHANNEL_WORDS and not line.note_ids):
+                line.delivery = "turn"
+        elif line.delivery == "interrupt" and not other:
+            line.delivery = "turn"
+        if line.delivery != "backchannel":
+            main = line
+    return lines
+
+
+def jitter_ms(key: str, spread: int = 120) -> int:
+    """A small, repeatable change to a pause, so turn-taking does not sound metronomic."""
+    import zlib
+
+    return zlib.crc32(key.encode()) % (2 * spread + 1) - spread
+
+
 def to_script(segments: list[tuple[str, list[WLine]]]) -> list[ScriptLine]:
     lines: list[ScriptLine] = []
     for s_i, (seg_id, seg_lines) in enumerate(segments):
+        fix_delivery(seg_lines)
         for l_i, w in enumerate(seg_lines):
             last_in_seg = l_i == len(seg_lines) - 1 and s_i < len(segments) - 1
+            line_id = f"L{len(lines) + 1:03d}"
+            pause = PAUSE_MS.get(w.style, 300) + jitter_ms(line_id)
             lines.append(
                 ScriptLine(
-                    line_id=f"L{len(lines) + 1:03d}",
+                    line_id=line_id,
                     seg_id=seg_id,
                     speaker=w.speaker,
                     text=w.text,
                     style=w.style,
-                    pause_after_ms=SEGMENT_PAUSE_MS if last_in_seg else PAUSE_MS.get(w.style, 300),
+                    pause_after_ms=SEGMENT_PAUSE_MS if last_in_seg else max(120, pause),
                     note_ids=w.note_ids,
+                    delivery=w.delivery,
                 )
             )
     return lines
@@ -191,6 +235,9 @@ def write_script(
     minutes = total / cfg.audio.words_per_minute
     lines, scrubbed = scrub_meta(to_script(segs), llm)
     msg = f"{total} words (~{minutes:.1f} min, target {brief.target_minutes:g}), {passes} length pass(es)"
+    n_int = sum(x.delivery == "interrupt" for x in lines)
+    n_back = sum(x.delivery == "backchannel" for x in lines)
+    msg += f", {n_int} interruption(s), {n_back} backchannel(s)"
     if scrubbed:
         msg += f", {scrubbed} line(s) reworded to drop talk about notes"
     return lines, msg
@@ -221,7 +268,8 @@ def scrub_meta(lines: list[ScriptLine], llm: LLM) -> tuple[list[ScriptLine], int
 
 def _follow_up(lines: list[ScriptLine], i: int, old: str, llm: LLM) -> None:
     """After expert line I changed, make the host's reply that follows it still fit."""
-    if i + 1 >= len(lines) or lines[i + 1].speaker != "host" or lines[i].seg_id != lines[i + 1].seg_id:
+    nxt = lines[i + 1] if i + 1 < len(lines) else None
+    if nxt is None or nxt.speaker != "host" or nxt.seg_id != lines[i].seg_id or nxt.delivery == "backchannel":
         return
     host = lines[i + 1]
     prompt = (
@@ -320,7 +368,10 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
         if line.speaker == "expert" and line.text != before_text:
             _follow_up(lines, pos[req.line_id], before_text, llm)
     lines, _ = scrub_meta(lines, llm)
-    return [x for x in lines if x.line_id not in drop]
+    kept = [x for x in lines if x.line_id not in drop]
+    for seg in dict.fromkeys(x.seg_id for x in kept):  # a cut line can strand an interruption
+        fix_delivery([x for x in kept if x.seg_id == seg])
+    return kept
 
 
 def run(run_dir: Path, cfg: Config, llm: LLM) -> StepResult:

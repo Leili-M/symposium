@@ -1,6 +1,6 @@
 # Contracts
 
-Schema version: 1
+Schema version: 2
 
 This file and `symposium/schemas.py` describe the same formats and change only together.
 Any change bumps `SCHEMA_VERSION`, and gets a line in `docs/DECISIONS.md` and `HANDOFF.md`.
@@ -91,6 +91,7 @@ Audio files: `audio/lines/<line_id>.wav` (one per line) and `audio/episode.mp3`
 | `style` | see vocabulary | Drives pauses and pace |
 | `pause_after_ms` | int | 0 to 5000 |
 | `note_ids` | list[str] | Hidden citations |
+| `delivery` | `turn` \| `interrupt` \| `backchannel` | `turn`: starts after the previous line and its pause. `interrupt`: starts before the previous line (other speaker) ends, which usually ends with "—". `backchannel`: a short reaction ("Mm-hm", "Right") played quietly under the previous line; it does not move the timeline. Added in schema version 2; default `turn`. |
 
 ### `factcheck.json` (FactCheck, Claim, RevisionRequest)
 
@@ -136,6 +137,7 @@ Step names in order: `brief`, `research`, `dialogue`, `write`, then
 
 - `speaker`: `host`, `expert`
 - `style`: `neutral`, `curious`, `excited`, `surprised`, `thoughtful`, `laughing`, `serious`
+- `delivery`: `turn`, `interrupt`, `backchannel`
 - `verdict`: `supported`, `unsupported`, `contradicted`, `not_factual`
 - system ids: `B0`, `B1`, `D`, `A1`, `A2`, `A3`
 - step status: `pending`, `running`, `ok`, `retry`, `failed`, `skipped`

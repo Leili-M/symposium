@@ -1,5 +1,6 @@
-"""Voice: renders every script line, evens out the two voices, adds pauses, joins the
-lines, brings the episode to the target loudness and exports it.
+"""Voice: renders every script line, evens out the two voices, places the lines on one
+timeline (pauses, interruptions that overlap, quiet backchannels under the other
+speaker), brings the episode to the target loudness and exports it.
 Uses Kokoro for real runs and placeholder beeps in --fake-llm runs."""
 
 from __future__ import annotations
@@ -25,6 +26,34 @@ def pick_engine(cfg: Config):
         return ToneTTS(cfg.voices.sample_rate), f"Kokoro not available ({e}); used beeps"
 
 
+BACKCHANNEL_DB = -7.0  # a listener's "mm-hm" sits under the speaker, not on top
+INTERRUPT_MS = 350  # how far an interruption starts before the other line ends
+
+
+def place(lines: list[ScriptLine], lengths: list[int], rate: int) -> list[int]:
+    """Start sample of every line. A turn follows the previous turn and its pause; an
+    interruption starts INTERRUPT_MS before the line it cuts into ends; a backchannel sits
+    about 60% into the line it reacts to and does not move the timeline."""
+    starts: list[int] = []
+    cursor = 0
+    prev: tuple[int, int] | None = None  # start and length of the last non-backchannel line
+    for line, n in zip(lines, lengths, strict=True):
+        if line.delivery == "backchannel" and prev is not None:
+            p_start, p_len = prev
+            starts.append(p_start + max(0, min(int(0.6 * p_len), p_len - n)))
+            continue
+        if line.delivery == "interrupt" and prev is not None:
+            p_start, p_len = prev
+            overlap = min(int(rate * INTERRUPT_MS / 1000), p_len // 3)
+            st = p_start + p_len - overlap
+        else:
+            st = cursor
+        starts.append(st)
+        prev = (st, n)
+        cursor = st + n + int(rate * line.pause_after_ms / 1000)
+    return starts
+
+
 def run(run_dir: Path, cfg: Config, llm: LLM) -> StepResult:
     run_dir = Path(run_dir)
     meter = Meter(llm)
@@ -34,7 +63,7 @@ def run(run_dir: Path, cfg: Config, llm: LLM) -> StepResult:
     engine, note = pick_engine(cfg)
 
     lines = read_jsonl(path(run_dir, "script"), ScriptLine)
-    clips = [engine.say(line.text, voices[line.speaker], line.speaker) for line in lines]
+    clips = [audio.trim(engine.say(line.text, voices[line.speaker], line.speaker), rate) for line in lines]
 
     by_speaker: dict[str, list[np.ndarray]] = {}
     for line, clip in zip(lines, clips, strict=True):
@@ -42,27 +71,29 @@ def run(run_dir: Path, cfg: Config, llm: LLM) -> StepResult:
     gains = audio.match_speakers(by_speaker, rate, target)
     clips = [audio.gain_db(c, gains[line.speaker]) for line, c in zip(lines, clips, strict=True)]
 
-    parts, spans, t = [], [], 0
-    for line, clip in zip(lines, clips, strict=True):
-        spans.append((line, t, t + len(clip)))
-        pause = audio.silence(line.pause_after_ms, rate)
-        parts += [clip, pause]
-        t += len(clip) + len(pause)
-    episode = np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32)
+    starts = place(lines, [len(c) for c in clips], rate)
+    end = max((st + len(c) for st, c in zip(starts, clips, strict=True)), default=0)
+    episode = np.zeros(end + int(rate * lines[-1].pause_after_ms / 1000) if lines else 0, dtype=np.float32)
+    for line, st, clip in zip(lines, starts, clips, strict=True):
+        quiet = audio.gain_db(clip, BACKCHANNEL_DB) if line.delivery == "backchannel" else clip
+        episode[st : st + len(clip)] += quiet
+    before = audio.loudness(episode, rate)
     episode = audio.normalize(episode, rate, target)
     level = audio.loudness(episode, rate)
+    overall = 0.0 if before is None or level is None else level - before
 
-    # Per-line files are cut from the finished episode, so they match what is heard.
+    # Per-line files hold each voice on its own (no overlap from the other speaker), at the
+    # level it has in the episode, for lip sync and checks.
     timings = []
-    for line, start, end in spans:
+    for line, st, clip in zip(lines, starts, clips, strict=True):
         rel = f"audio/lines/{line.line_id}.wav"
-        audio.write_wav(run_dir / rel, episode[start:end], rate)
+        audio.write_wav(run_dir / rel, audio.gain_db(clip, overall), rate)
         timings.append(
             LineTiming(
                 line_id=line.line_id,
                 speaker=line.speaker,
-                start_s=round(start / rate, 3),
-                end_s=round(end / rate, 3),
+                start_s=round(st / rate, 3),
+                end_s=round((st + len(clip)) / rate, 3),
                 file=rel,
             )
         )
