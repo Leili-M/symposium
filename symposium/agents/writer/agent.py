@@ -48,6 +48,7 @@ PAUSE_MS = {
 }
 SEGMENT_PAUSE_MS = 900
 TOLERANCE = 0.08  # aim close: cutting repeats and revisions later shorten the script
+MAX_LENGTH_PASSES = 2
 LENGTH_HEADROOM = 1.1  # write a little long for the same reason
 
 
@@ -343,12 +344,17 @@ def write_script(
 
     total = sum(words(x) for _, x in segs)
     passes = 0
-    if abs(total - target) > TOLERANCE * target:
-        passes = 1
+
+    def ask(seg_words: int) -> int:
+        # the model lands short of what it is asked for, so ask past the target by half the gap
+        return per_seg + max(0, per_seg - seg_words) // 2
+
+    while abs(total - target) > TOLERANCE * target and passes < MAX_LENGTH_PASSES:
+        passes += 1
         with ThreadPoolExecutor(max_workers=max(1, len(segs))) as pool:
             redo = pool.map(
                 lambda sx: write_segment(
-                    by_seg[sx[0]], brief, per_seg, llm, current=sx[1], last=sx[0] == seg_ids[-1]
+                    by_seg[sx[0]], brief, ask(words(sx[1])), llm, current=sx[1], last=sx[0] == seg_ids[-1]
                 ),
                 segs,
             )

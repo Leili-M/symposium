@@ -42,7 +42,7 @@ BREAK = '<break time="0.3s"/>'
 SEGMENT_BREAK = '<break time="0.8s"/>'  # between two segments that share a chunk
 LEAD_IN = "Mm-hmm."
 MIN_CHUNK_WORDS = 60  # a smaller piece (under ~25 s) joins the chunk before it
-MERGE_SLACK = 1.3  # ...if the two together stay within 1.3x the chunk length (Dia2 allows 120 s)
+MERGE_SLACK = 1.1  # ...if the two together stay within 1.1x the chunk length (long chunks render slowly)
 PAUSE_RE = re.compile(r"(\.\.\.|…)\s+(?=\S)")
 
 

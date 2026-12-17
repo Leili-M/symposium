@@ -104,7 +104,7 @@ def test_length_pass_runs_when_script_is_off_target(run_dir):
     from symposium.schemas import Manifest, read_json
 
     m = read_json(run_dir / "manifest.json", Manifest)
-    assert "1 length pass" in m.step("write").message
+    assert "2 length pass" in m.step("write").message  # the canned text cannot grow, so both run
 
 
 def test_revise_uses_all_notes_and_cuts_repeat_host_lines():
