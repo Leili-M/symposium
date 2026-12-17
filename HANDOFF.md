@@ -1,5 +1,5 @@
 # Handoff
-Updated: 2026-12-16 20:50 (Europe/Helsinki)
+Updated: 2026-12-17 10:30 (Europe/Helsinki)
 Active phase: 5 Voice and end-to-end (closing) and the web player
 Last gate passed: Phase 4 (support rate rises after the review loop on 3 topics; at most 2 revisions)
 Schema version: 2 (`ScriptLine.delivery` added)
@@ -26,11 +26,12 @@ check with revisions, natural two-speaker audio, show notes and an animated web 
 | Phase 7 report, pptx, fresh-clone test | not started |
 
 ## Next steps, in order
-1. On the laptop, pull and make a new Dia2 episode to check the fixes of 16 Dec evening:
-   no swapped voices (every chunk opens with the host), shorter and less formal expert
-   lines with no repeats, seeking in the player. `symposium site runs/<folder>` then
-   `python -m http.server -d site`. Ask the owner how it sounds next to the sample they
-   liked (`dia2\test\natural.txt` on the laptop, outside the repo).
+1. A third Black holes episode was being made on the laptop at handoff (code b300a22)
+   to check the Writer changes of 17 Dec: no repeated points or stock openers, a pause or
+   'uh' in about every second expert line, short revisions, a goodbye at the end.
+   Compare with run 2026-12-17_black-holes_D (metrics in docs/DECISIONS.md) and with
+   the owner's sample `dia2\test\natural.txt` (laptop only). Ask the owner how it sounds.
+   If the Writer is good enough, freeze it and move on; time is short.
 2. Public page: after the owner chooses, publish `site/` (GitHub Pages from a `gh-pages`
    branch or `docs/`-style folder, or Django on Render). Only finished episodes go online;
    new episodes need the university VPN and a GPU, so they are made on the laptop.
