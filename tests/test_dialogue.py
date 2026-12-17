@@ -345,3 +345,22 @@ def test_hesitations_are_added_when_too_few():
         == "Gravity, at that point, wins over every other force."
         for x in lines
     )
+
+
+def test_hesitation_without_a_comma_goes_in_front():
+    line = ScriptLine(
+        line_id="L001", seg_id="s1", speaker="expert", text="Black holes bend light around them."
+    )
+    writer.add_hesitations([line], share=1.0)
+    assert line.text.endswith(" Black holes bend light around them.")
+    assert any(line.text.startswith(o + " ") for o in writer.OPENERS)
+
+
+def test_a_short_host_reaction_before_the_host_opens_the_next_segment_goes():
+    a = [writer.WLine(speaker="expert", text="Gravity wins."), writer.WLine(speaker="host", text="Got it.")]
+    b = [
+        writer.WLine(speaker="host", text="So how do we see them?"),
+        writer.WLine(speaker="expert", text="By light."),
+    ]
+    out = writer.to_script([("s1", a), ("s2", b)])
+    assert [x.text for x in out] == ["Gravity wins.", "So how do we see them?", "By light."]

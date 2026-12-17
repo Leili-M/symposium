@@ -47,7 +47,8 @@ PAUSE_MS = {
     "serious": 450,
 }
 SEGMENT_PAUSE_MS = 900
-TOLERANCE = 0.15  # aim inside ±15% so the ±20% gate has room
+TOLERANCE = 0.08  # aim close: cutting repeats and revisions later shorten the script
+LENGTH_HEADROOM = 1.06  # write a little long for the same reason
 
 
 MAX_BACKCHANNEL_WORDS = 4
@@ -273,6 +274,17 @@ def jitter_ms(key: str, spread: int = 120) -> int:
 
 def to_script(segments: list[tuple[str, list[WLine]]]) -> list[ScriptLine]:
     lines: list[ScriptLine] = []
+    for s_i, (_, seg_lines) in enumerate(segments[1:], 1):
+        # a short host reaction that ends a segment, right before the host opens the next, goes
+        prev = segments[s_i - 1][1]
+        if (
+            len(prev) > 1
+            and seg_lines
+            and prev[-1].speaker == "host" == seg_lines[0].speaker
+            and "?" not in prev[-1].text
+            and len(prev[-1].text.split()) <= 6
+        ):
+            prev.pop()
     for s_i, (seg_id, seg_lines) in enumerate(segments):
         fix_delivery(seg_lines)
         for l_i, w in enumerate(seg_lines):
@@ -300,6 +312,7 @@ def write_script(
     target = int(brief.target_minutes * cfg.audio.words_per_minute)
     seg_ids = list(dict.fromkeys(t.seg_id for t in turns))
     by_seg = {s: [t for t in turns if t.seg_id == s] for s in seg_ids}
+    target = int(target * LENGTH_HEADROOM)
     per_seg = max(60, target // max(len(seg_ids), 1))
     with ThreadPoolExecutor(max_workers=max(1, len(seg_ids))) as pool:  # segments are independent
         segs = list(
@@ -473,6 +486,7 @@ def vary_openers(lines: list) -> int:
 
 
 HESITATIONS = ["uh,", "um,", "well,", "I mean,", "you know,"]
+OPENERS = ["So...", "Well,", "Um, so", "Hmm,", "Uh, well,", "I mean,"]
 
 
 def add_hesitations(lines: list, share: float = 0.4) -> int:
@@ -495,10 +509,8 @@ def add_hesitations(lines: list, share: float = 0.4) -> int:
         if comma and len(head.split()) <= 8:
             line.text = f"{head}, {filler} {tail}"
         else:
-            words = line.text.split()
-            if len(words) < 6:
-                continue
-            line.text = " ".join(words[:3]) + "... " + " ".join(words[3:])
+            opener = OPENERS[zlib_hash(line.line_id) % len(OPENERS)]
+            line.text = f"{opener} {line.text}"  # case kept: the first word may be a name
         added += 1
     return added
 
@@ -593,6 +605,9 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
             )
         before_text = line.text
         line.text = rev.text.strip() or line.text
+        asked = [x for x in _sentences(before_text) if x.endswith("?")]
+        if line.speaker == "host" and asked and "?" not in line.text:  # the question must stay
+            line.text = f"{line.text} {asked[-1]}".strip()
         line.note_ids = [] if line.speaker == "host" else [i for i in rev.note_ids if i in notes]
         if line.speaker == "expert" and line.text != before_text:
             _follow_up(lines, pos[req.line_id], before_text, llm)
