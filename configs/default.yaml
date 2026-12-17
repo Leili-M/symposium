@@ -21,5 +21,5 @@ voices:
   sample_rate: 24000
 audio:
   target_lufs: -16
-  words_per_minute: 160     # measured with Kokoro after trimming clip padding (Dec 16 runs)
+  words_per_minute: 167     # measured on Dia2 episodes (Dec 17 runs: 1,070 words in 6:24)
   interrupt_overlap_ms: 0   # Kokoro reads each line alone, so overlaps sounded like two clips at once

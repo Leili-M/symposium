@@ -173,15 +173,30 @@ DASHES = ("—", "–", "--", "-")
 def tidy(lines: list[WLine]) -> list[WLine]:
     """Mechanical fixes after the model: a line never starts with a dash (that belongs at the
     end of the line that was cut off), and two full turns in a row by the same speaker are
-    joined into one line (split_long may split it again with a backchannel)."""
+    joined into one line (split_long may split it again with a backchannel). The expert does
+    not ask the questions: an expert line that is only a question, right after the host, is
+    the host's own line (the model sometimes hands the rest of a cut-off question over)."""
     out: list[WLine] = []
     for line in lines:
+        prev_any = out[-1] if out else None
+        if (
+            line.speaker == "expert"
+            and prev_any is not None
+            and prev_any.speaker == "host"
+            and all(x.endswith("?") for x in _sentences(line.text))
+        ):
+            line.speaker = "host"
+            line.note_ids = []
+            line.delivery = "turn"
         text = line.text.lstrip("—–- ").strip()
         if text != line.text.strip() and text:
             line.text = text[0].upper() + text[1:]
         prev = next((x for x in reversed(out) if x.delivery != "backchannel"), None)
         if prev is not None and out[-1] is prev and prev.speaker == line.speaker and line.delivery == "turn":
-            prev.text = f"{prev.text.rstrip()} {line.text}"
+            if prev.text.rstrip().endswith(DASHES) and text:  # one thought, no longer cut off
+                prev.text = f"{prev.text.rstrip().rstrip('—–- ')} {text if text.startswith(('I ', "I'")) else text[0].lower() + text[1:]}"
+            else:
+                prev.text = f"{prev.text.rstrip()} {line.text}"
             prev.note_ids = list(dict.fromkeys(prev.note_ids + line.note_ids))
             continue
         out.append(line)

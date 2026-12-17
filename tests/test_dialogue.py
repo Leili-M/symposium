@@ -331,3 +331,14 @@ def test_a_short_host_reaction_before_the_host_opens_the_next_segment_goes():
     ]
     out = writer.to_script([("s1", a), ("s2", b)])
     assert [x.text for x in out] == ["Gravity wins.", "So how do we see them?", "By light."]
+
+
+def test_an_expert_question_right_after_the_host_is_the_hosts():
+    lines = [
+        writer.WLine(speaker="host", text="So, how does a star actually—"),
+        writer.WLine(speaker="expert", text="Turn into one of these traps?", delivery="interrupt"),
+        writer.WLine(speaker="expert", text="It collapses.", note_ids=["n001"]),
+    ]
+    out = writer.tidy(lines)
+    assert [x.speaker for x in out] == ["host", "expert"]
+    assert out[0].text == "So, how does a star actually turn into one of these traps?"
