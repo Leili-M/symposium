@@ -194,7 +194,8 @@ def tidy(lines: list[WLine]) -> list[WLine]:
         prev = next((x for x in reversed(out) if x.delivery != "backchannel"), None)
         if prev is not None and out[-1] is prev and prev.speaker == line.speaker and line.delivery == "turn":
             if prev.text.rstrip().endswith(DASHES) and text:  # one thought, no longer cut off
-                prev.text = f"{prev.text.rstrip().rstrip('—–- ')} {text if text.startswith(('I ', "I'")) else text[0].lower() + text[1:]}"
+                rest = text if text.startswith(("I ", "I'")) else text[0].lower() + text[1:]
+                prev.text = f"{prev.text.rstrip().rstrip('—–- ')} {rest}"
             else:
                 prev.text = f"{prev.text.rstrip()} {line.text}"
             prev.note_ids = list(dict.fromkeys(prev.note_ids + line.note_ids))
