@@ -89,7 +89,12 @@ def as_wlines(turns: list[DialogueTurn]) -> list[dict]:
 
 
 def write_segment(
-    turns: list[DialogueTurn], brief: Brief, target_words: int, llm: LLM, current: list[WLine] | None = None
+    turns: list[DialogueTurn],
+    brief: Brief,
+    target_words: int,
+    llm: LLM,
+    current: list[WLine] | None = None,
+    last: bool = False,
 ) -> list[WLine]:
     raw = "\n".join(
         f"{t.speaker.upper()}{(' ' + str(t.note_ids)) if t.note_ids else ''}: {t.text}" for t in turns
@@ -99,6 +104,12 @@ def write_segment(
             f"Rewrite this raw conversation as the final script for one segment, about {target_words} "
             "words in total. Keep the order of ideas."
         )
+        if last:
+            task += (
+                " This is the last segment of the episode: after the last point, close with one short "
+                "line from the host thanking the expert and saying goodbye to the listeners, and a "
+                "short reply from the expert. The closing adds no facts and does not sum up."
+            )
         fake = {"lines": as_wlines(turns)}
     else:
         now = words(current)
@@ -142,15 +153,16 @@ def score(lines: list[WLine]) -> int:
 
 
 def lively(lines: list[WLine]) -> bool:
-    """At least two backchannels and one interruption that really cuts a line off."""
+    """At least two backchannels, one interruption that really cuts a line off, and a
+    hesitation or pause in at least a third of the lines."""
     backs = sum(x.delivery == "backchannel" for x in lines)
     main = [x for x in lines if x.delivery != "backchannel"]
     cuts = sum(
         b.delivery == "interrupt" and a.text.rstrip().endswith(DASHES)
         for a, b in zip(main, main[1:], strict=False)
     )
-    loose = sum(bool(SPONTANEOUS_RE.search(x.text)) for x in lines)
-    return backs >= 2 and cuts >= 1 and loose >= 2
+    loose = sum(bool(SPONTANEOUS_RE.search(x.text)) for x in main)
+    return backs >= 2 and cuts >= 1 and loose >= max(2, len(main) // 3)
 
 
 SPONTANEOUS_RE = re.compile(r"\.\.\.|…|\b(uh|um|hmm|well|I mean)\b", re.IGNORECASE)
@@ -293,7 +305,9 @@ def write_script(
         segs = list(
             zip(
                 seg_ids,
-                pool.map(lambda s: write_segment(by_seg[s], brief, per_seg, llm), seg_ids),
+                pool.map(
+                    lambda s: write_segment(by_seg[s], brief, per_seg, llm, last=s == seg_ids[-1]), seg_ids
+                ),
                 strict=True,
             )
         )
@@ -303,17 +317,26 @@ def write_script(
     if abs(total - target) > TOLERANCE * target:
         passes = 1
         with ThreadPoolExecutor(max_workers=max(1, len(segs))) as pool:
-            redo = pool.map(lambda sx: write_segment(by_seg[sx[0]], brief, per_seg, llm, current=sx[1]), segs)
+            redo = pool.map(
+                lambda sx: write_segment(
+                    by_seg[sx[0]], brief, per_seg, llm, current=sx[1], last=sx[0] == seg_ids[-1]
+                ),
+                segs,
+            )
             segs = list(zip(seg_ids, redo, strict=True))
         total = sum(words(x) for _, x in segs)
     minutes = total / cfg.audio.words_per_minute
     lines, scrubbed = scrub_meta(to_script(segs), llm)
+    lines, dropped = drop_repeats(lines, llm)
+    varied = vary_openers(lines)
     msg = f"{total} words (~{minutes:.1f} min, target {brief.target_minutes:g}), {passes} length pass(es)"
     n_int = sum(x.delivery == "interrupt" for x in lines)
     n_back = sum(x.delivery == "backchannel" for x in lines)
     msg += f", {n_int} interruption(s), {n_back} backchannel(s)"
     if scrubbed:
         msg += f", {scrubbed} line(s) reworded to drop talk about notes"
+    if dropped or varied:
+        msg += f", {dropped} repeated line(s) cut, {varied} repeated opener(s) removed"
     return lines, msg
 
 
@@ -358,6 +381,89 @@ def _follow_up(lines: list[ScriptLine], i: int, old: str, llm: LLM) -> None:
     rev = llm.json("writer", prompt, schema=Revision, system=SYSTEM, fake={"text": host.text, "note_ids": []})
     if rev.text.strip() and not META_TALK.search(rev.text):
         host.text = rev.text.strip()
+
+
+class Repeats(BaseModel):
+    drop: list[str] = Field(default_factory=list)
+
+
+MAX_DROP_SHARE = 0.15  # never cut more than this share of an episode's lines as repeats
+
+
+def drop_repeats(lines: list[ScriptLine], llm: LLM) -> tuple[list[ScriptLine], int]:
+    """Segments are written in parallel and revisions are made line by line, so a point can
+    come back later in the episode. One call over the whole script names the lines that
+    only repeat an earlier line; they are cut (nothing is reworded, so no fact changes).
+    A host question that an answer follows is never cut. Returns the lines and the count."""
+    if llm.fake or len(lines) < 4:
+        return lines, 0
+    listing = "\n".join(f"{x.line_id} {x.speaker.upper()}: {x.text}" for x in lines)
+    prompt = (
+        "Here is a podcast script. List the ids of lines that only repeat or rephrase a point an "
+        "earlier line already made, or that only say a point goes beyond today's episode. Keep "
+        "the first time a point is made. Do not list a host question that the next line "
+        "answers, a short reaction, or the closing goodbye. If nothing repeats, return an empty list.\n"
+        f"{listing}\n"
+        'JSON shape: {"drop": [str]}'
+    )
+    found = llm.json("writer", prompt, schema=Repeats, system=SYSTEM, fake={"drop": []})
+    pos = {x.line_id: i for i, x in enumerate(lines)}
+    drop: set[str] = set()
+    for line_id in found.drop:
+        i = pos.get(line_id)
+        if i is None or len(drop) >= MAX_DROP_SHARE * len(lines):
+            continue
+        nxt = lines[i + 1] if i + 1 < len(lines) else None
+        if (
+            lines[i].speaker == "host"
+            and lines[i].text.rstrip().endswith("?")
+            and nxt
+            and nxt.speaker == "expert"
+        ):
+            continue
+        drop.add(line_id)
+    kept = [x for x in lines if x.line_id not in drop]
+    for seg in dict.fromkeys(x.seg_id for x in kept):  # a cut line can strand an interruption
+        fix_delivery([x for x in kept if x.seg_id == seg])
+    return kept, len(drop)
+
+
+MAX_OPENER_WORDS = 7
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[^a-z ]", "", text.lower()).strip()
+
+
+def vary_openers(lines: list) -> int:
+    """A stock opener ("Hmm... that's a good question.", "So wait, if that's true,
+    then...") sounds scripted the second time. Segments are written apart, so the same
+    opener can turn up in several. Keep the first one and take it off later lines (the
+    rest of the line stays). Returns how many were removed."""
+    seen: set[str] = set()
+    removed = 0
+    for line in lines:
+        if line.delivery == "backchannel":
+            continue
+        text = line.text.strip()
+        opener = ""
+        first = re.match(r"^(.+?(?<!\.)[.!?](?!\.))\s+(?=\S)", text)
+        pause = re.match(r"^(.{2,60}?(?:\.\.\.|…))\s*(?=\S)", text)
+        if first and len(first.group(1).split()) <= MAX_OPENER_WORDS - 1:
+            opener = first.group(1)
+        elif pause and len(pause.group(1).split()) <= MAX_OPENER_WORDS:
+            opener = pause.group(1)
+        key = _norm(opener)
+        if not key or len(key.split()) < 2:
+            continue
+        if key in seen:
+            rest = text[len(opener) :].lstrip(" ,")
+            if len(rest.split()) >= 3:
+                line.text = rest[0].upper() + rest[1:]
+                removed += 1
+            continue
+        seen.add(key)
+    return removed
 
 
 def _sentences(text: str) -> list[str]:
@@ -408,11 +514,17 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
         before = lines[i - 1] if i > 0 else None
         context = (
             f"It answers this line ({before.speaker}): {before.text}\nThe new line must still answer it "
-            "with what the notes support; if they do not cover the point, say briefly that it goes "
-            "beyond today's episode (do not claim that nobody knows).\n"
+            "with what the notes support. If they cover only part of it, answer that part and leave "
+            "the rest out without saying it is left out (do not claim that nobody knows).\n"
             if before is not None and before.speaker != line.speaker
             else ""
         )
+        after = [
+            x.text for x in lines[i + 1 : i + 5] if x.seg_id == line.seg_id and x.delivery != "backchannel"
+        ]
+        if after:
+            context += "These lines come next, so do not make their points here:\n" + "\n".join(after) + "\n"
+        limit = max(len(line.text.split()) + 5, 20)
         prompt = (
             "Rewrite this podcast line so that every fact is supported by the notes: fix a claim "
             "the notes state differently, and drop a claim no note supports. "
@@ -421,7 +533,7 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
                 if line.speaker == "host"
                 else ""
             )
-            + "Keep the speaker's tone and about the same length. Never mention notes or sources "
+            + f"Keep the speaker's tone, use at most {limit} words, and never mention notes or sources "
             "on air. Return the ids of the notes that support the new line.\n"
             f"{context}Line ({line.speaker}): {line.text}\n"
             f"Fact-checker: {req.instruction}\nNotes:\n{notes_text}\n"
@@ -443,8 +555,8 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
             _follow_up(lines, pos[req.line_id], before_text, llm)
     lines, _ = scrub_meta(lines, llm)
     kept = [x for x in lines if x.line_id not in drop]
-    for seg in dict.fromkeys(x.seg_id for x in kept):  # a cut line can strand an interruption
-        fix_delivery([x for x in kept if x.seg_id == seg])
+    kept, _ = drop_repeats(kept, llm)
+    vary_openers(kept)
     return kept
 
 

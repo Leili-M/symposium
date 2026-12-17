@@ -279,3 +279,41 @@ def test_a_line_cut_off_with_a_dash_is_interrupted_by_the_next_speaker():
     out = writer.fix_delivery(lines)
     assert out[1].delivery == "interrupt"
     assert out[3].delivery == "interrupt"  # the listener cuts in when the same speaker carries on
+
+
+def test_repeated_openers_are_taken_off_later_lines():
+    def ln(i, speaker, text, delivery="turn"):
+        return ScriptLine(line_id=f"L{i:03d}", seg_id="s1", speaker=speaker, text=text, delivery=delivery)
+
+    lines = [
+        ln(1, "expert", "Hmm... that's a good question. Nothing happens at the horizon."),
+        ln(2, "host", "So wait, if that's true, then... what does it feel like?"),
+        ln(3, "host", "Yeah, exactly.", "backchannel"),
+        ln(4, "expert", "Hmm... that's a good question. The tides grow very strong."),
+        ln(5, "host", "So wait, if that's true, then... is it ever safe to fall in?"),
+        ln(6, "expert", "Yeah, exactly."),
+    ]
+    assert writer.vary_openers(lines) == 2
+    assert lines[0].text.startswith("Hmm")
+    assert lines[3].text == "The tides grow very strong."
+    assert lines[4].text == "Is it ever safe to fall in?"
+    assert lines[5].text == "Yeah, exactly."  # nothing would be left, so it stays
+
+
+def test_repeats_are_cut_but_not_questions_with_answers():
+    llm = LLM(Config.load(fake_llm=True))
+    llm.fake = False
+    llm.json = lambda agent, prompt, **kw: writer.Repeats(drop=["L002", "L003", "L009"])
+
+    def ln(i, speaker, text):
+        return ScriptLine(line_id=f"L{i:03d}", seg_id="s1", speaker=speaker, text=text)
+
+    lines = [
+        ln(1, "expert", "Black holes form when big stars collapse."),
+        ln(2, "host", "So how do they form?"),
+        ln(3, "expert", "Again, big stars collapse and form them."),
+        ln(4, "host", "And then what?"),
+        ln(5, "expert", "They grow by pulling in gas."),
+    ] + [ln(i, "host" if i % 2 else "expert", f"Line {i}.") for i in range(6, 21)]
+    out, n = writer.drop_repeats(lines, llm)
+    assert n == 2 and "L003" not in [x.line_id for x in out] and "L002" in [x.line_id for x in out]

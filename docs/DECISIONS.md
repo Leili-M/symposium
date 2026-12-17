@@ -220,3 +220,10 @@ and samples/voices.wav plays two distinct voices.
 - The player loads the whole MP3 into memory, because simple servers without Range requests made seeking jump back to the start.
 - `symposium site` takes the runs to publish (or `--all`) and leaves out test runs, so the owner chooses what goes online.
 - The Writer moves toward the hand-written sample the owner liked: shorter expert lines (split above 32 words), no rhetorical questions from the expert, no repeated or summed-up points, and the host does not bring in technical terms first.
+
+## 2026-12-17: Second full Dia2 episode, and a tidier Writer
+
+- Run of 17 Dec (Black holes): 7:58, -16.4 LUFS, true peak -1.8 dB, support 0.707 -> 0.94 -> 0.985, 10 chunks, 18 minutes on the laptop. The voices stayed in place in every chunk (median pitch host 178-212 Hz, expert 101-133 Hz), and seeking works in the player on `python -m http.server`.
+- The script was still more formal than the owner's sample (hesitations about 7x sparser), and showed new faults: one revised expert line grew to 76 words and the following lines then repeated it; the same stock openers came back three times each (segments are written in parallel and copied the prompt's examples); a late point was repeated over five lines; a revision said a point "is beyond what we can cover today"; the episode ended with no goodbye.
+- Changes: a revision sees the next lines of its segment and may not take their points, and has a word limit; it no longer says that something is left out. One call over the whole script names lines that only repeat an earlier one, and they are cut (at most 15% of lines, never a host question that is answered next; nothing is reworded, so no fact changes). A stock opener used a second time is taken off the later line. The prompt no longer gives openers to copy and asks for a pause or 'uh' in about every second expert line; a segment is asked for again unless a third of its lines have one. The last segment ends with a short thanks and goodbye.
+- A Dia2 chunk of fewer than 20 words joins the chunk before it in the same segment (one 4-second line had cost its own 19-second render).

@@ -40,6 +40,8 @@ TAG = {"host": "[S1]", "expert": "[S2]"}
 # so it does not shift the word count used for line times.
 BREAK = '<break time="0.3s"/>'
 LEAD_IN = "Mm-hmm."
+MIN_CHUNK_WORDS = 20  # a smaller piece joins the chunk before it in the same segment
+MERGE_SLACK = 1.3  # ...if the two together stay within 1.3x the chunk length (Dia2 allows 120 s)
 PAUSE_RE = re.compile(r"(\.\.\.|…)\s+(?=\S)")
 
 
@@ -105,8 +107,16 @@ def make_chunks(lines: list[ScriptLine], words_per_minute: int, max_seconds: flo
             count = float(sum(sizes[j] for j in moved))
         groups[-1].append(i)
         count += n
+    merged: list[list[int]] = []
+    for g in groups:  # a scrap of a few words is not worth its own Dia2 call
+        small = sum(sizes[j] for j in g) < MIN_CHUNK_WORDS
+        if merged and small and lines[g[0]].seg_id == lines[merged[-1][0]].seg_id:
+            if sum(sizes[j] for j in merged[-1] + g) <= MERGE_SLACK * limit:
+                merged[-1] += g
+                continue
+        merged.append(g)
     chunks = []
-    for g in groups:
+    for g in merged:
         text = chunk_text([lines[i] for i in g])
         lead = 0
         if lines[g[0]].speaker != "host":

@@ -53,6 +53,9 @@ check with revisions, natural two-speaker audio, show notes and an animated web 
 - Own voice: one speaker or both; recording not yet provided.
 
 ## Done this session (16 Dec), most recent first
+- 17 Dec: second full Dia2 episode (7:58, 98.5% supported): voice swap and player seeking
+  confirmed fixed. Writer changes against repeats, copied openers, growing revisions and
+  the missing goodbye; small Dia2 chunks merge into the one before (see DECISIONS).
 - Fixes after the first full Dia2 episode (run D-11: 7:19, -16.4 LUFS, true peak -1.8 dB,
   support 0.714 -> 0.984 -> 1.0 over 63 claims, 28 min on the laptop):
   - Dia2 swapped the two voices in chunks whose text opened with the expert ([S2]); 4 of 4

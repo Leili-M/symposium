@@ -178,3 +178,14 @@ def test_site_exports_player_and_episode(run_dir, tmp_path):
     # test runs stay out unless asked for, and a rebuild drops episodes from before
     out = site.build([run_dir], tmp_path / "site")
     assert not (out / "episodes" / run_dir.name).exists()
+
+
+def test_a_small_scrap_joins_the_chunk_before_it():
+    from symposium.tools import dialogue_tts as dt
+
+    def ln(i, speaker, words):
+        return S.ScriptLine(line_id=f"L{i:03d}", seg_id="s1", speaker=speaker, text=" ".join(["w"] * words))
+
+    lines = [ln(1, "host", 10), ln(2, "expert", 140), ln(3, "host", 12)]
+    chunks = dt.make_chunks(lines, words_per_minute=160, max_seconds=60)
+    assert [c.lines for c in chunks] == [[0, 1, 2]]
