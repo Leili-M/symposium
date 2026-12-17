@@ -48,7 +48,7 @@ PAUSE_MS = {
 }
 SEGMENT_PAUSE_MS = 900
 TOLERANCE = 0.08  # aim close: cutting repeats and revisions later shorten the script
-LENGTH_HEADROOM = 1.06  # write a little long for the same reason
+LENGTH_HEADROOM = 1.1  # write a little long for the same reason
 
 
 MAX_BACKCHANNEL_WORDS = 4
@@ -342,7 +342,6 @@ def write_script(
     lines, scrubbed = scrub_meta(to_script(segs), llm)
     lines, dropped = drop_repeats(lines, llm)
     varied = vary_openers(lines)
-    hesitant = add_hesitations(lines)
     msg = f"{total} words (~{minutes:.1f} min, target {brief.target_minutes:g}), {passes} length pass(es)"
     n_int = sum(x.delivery == "interrupt" for x in lines)
     n_back = sum(x.delivery == "backchannel" for x in lines)
@@ -351,8 +350,6 @@ def write_script(
         msg += f", {scrubbed} line(s) reworded to drop talk about notes"
     if dropped or varied:
         msg += f", {dropped} repeated line(s) cut, {varied} repeated opener(s) removed"
-    if hesitant:
-        msg += f", {hesitant} hesitation(s) added"
     return lines, msg
 
 
@@ -485,42 +482,6 @@ def vary_openers(lines: list) -> int:
     return removed
 
 
-HESITATIONS = ["uh,", "um,", "well,", "I mean,", "you know,"]
-OPENERS = ["So...", "Well,", "Um, so", "Hmm,", "Uh, well,", "I mean,"]
-
-
-def add_hesitations(lines: list, share: float = 0.4) -> int:
-    """Make sure enough expert lines sound thought out loud. If fewer than SHARE of them
-    hold a pause or filler, a filler goes after the first comma of a few more (or a '...'
-    after the first few words), picked by line id so the result repeats. No word of the
-    line changes, so no fact changes. Returns how many were added."""
-    experts = [x for x in lines if x.speaker == "expert" and x.delivery != "backchannel"]
-    have = sum(bool(SPONTANEOUS_RE.search(x.text)) for x in experts)
-    need = int(share * len(experts)) - have
-    added = 0
-    plain = [x for x in experts if not SPONTANEOUS_RE.search(x.text)]
-    for n, line in enumerate(plain):
-        if added >= need:
-            break
-        if n % 2:  # spread them out: every other plain line at most
-            continue
-        filler = HESITATIONS[zlib_hash(line.line_id) % len(HESITATIONS)]
-        head, comma, tail = line.text.partition(", ")
-        if comma and len(head.split()) <= 8:
-            line.text = f"{head}, {filler} {tail}"
-        else:
-            opener = OPENERS[zlib_hash(line.line_id) % len(OPENERS)]
-            line.text = f"{opener} {line.text}"  # case kept: the first word may be a name
-        added += 1
-    return added
-
-
-def zlib_hash(key: str) -> int:
-    import zlib
-
-    return zlib.crc32(key.encode())
-
-
 def _sentences(text: str) -> list[str]:
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
 
@@ -579,7 +540,7 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
         ]
         if after:
             context += "These lines come next, so do not make their points here:\n" + "\n".join(after) + "\n"
-        limit = max(len(line.text.split()) + 5, 20)
+        limit = max(int(len(line.text.split()) * 1.3) + 5, 25)
         prompt = (
             "Rewrite this podcast line so that every fact is supported by the notes: fix a claim "
             "the notes state differently, and drop a claim no note supports. "
@@ -614,7 +575,6 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
     lines, _ = scrub_meta(lines, llm)
     kept = [x for x in lines if x.line_id not in drop]
     vary_openers(kept)
-    add_hesitations(kept)
     return kept
 
 

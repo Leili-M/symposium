@@ -323,39 +323,6 @@ def test_repeats_are_cut_only_inside_an_expert_answer():
     assert {"L002", "L003", "L004"} <= set(ids)
 
 
-def test_hesitations_are_added_when_too_few():
-    lines = [
-        ScriptLine(
-            line_id=f"L{i:03d}",
-            seg_id="s1",
-            speaker="expert",
-            text="Gravity, at that point, wins over every other force.",
-        )
-        for i in range(1, 11)
-    ]
-    added = writer.add_hesitations(lines)
-    assert added == 4
-    assert sum(bool(writer.SPONTANEOUS_RE.search(x.text)) for x in lines) == 4
-    assert all(
-        x.text.replace("uh, ", "")
-        .replace("um, ", "")
-        .replace("well, ", "")
-        .replace("I mean, ", "")
-        .replace("you know, ", "")
-        == "Gravity, at that point, wins over every other force."
-        for x in lines
-    )
-
-
-def test_hesitation_without_a_comma_goes_in_front():
-    line = ScriptLine(
-        line_id="L001", seg_id="s1", speaker="expert", text="Black holes bend light around them."
-    )
-    writer.add_hesitations([line], share=1.0)
-    assert line.text.endswith(" Black holes bend light around them.")
-    assert any(line.text.startswith(o + " ") for o in writer.OPENERS)
-
-
 def test_a_short_host_reaction_before_the_host_opens_the_next_segment_goes():
     a = [writer.WLine(speaker="expert", text="Gravity wins."), writer.WLine(speaker="host", text="Got it.")]
     b = [
