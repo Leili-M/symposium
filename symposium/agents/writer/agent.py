@@ -165,7 +165,7 @@ def lively(lines: list[WLine]) -> bool:
     return backs >= 2 and cuts >= 1 and loose >= max(2, len(main) // 3)
 
 
-SPONTANEOUS_RE = re.compile(r"\.\.\.|…|\b(uh|um|hmm|well|I mean)\b", re.IGNORECASE)
+SPONTANEOUS_RE = re.compile(r"\.\.\.|…|\b(uh|um|hmm|well|I mean|you know)\b", re.IGNORECASE)
 DASHES = ("—", "–", "--", "-")
 
 
@@ -329,6 +329,7 @@ def write_script(
     lines, scrubbed = scrub_meta(to_script(segs), llm)
     lines, dropped = drop_repeats(lines, llm)
     varied = vary_openers(lines)
+    hesitant = add_hesitations(lines)
     msg = f"{total} words (~{minutes:.1f} min, target {brief.target_minutes:g}), {passes} length pass(es)"
     n_int = sum(x.delivery == "interrupt" for x in lines)
     n_back = sum(x.delivery == "backchannel" for x in lines)
@@ -337,6 +338,8 @@ def write_script(
         msg += f", {scrubbed} line(s) reworded to drop talk about notes"
     if dropped or varied:
         msg += f", {dropped} repeated line(s) cut, {varied} repeated opener(s) removed"
+    if hesitant:
+        msg += f", {hesitant} hesitation(s) added"
     return lines, msg
 
 
@@ -387,7 +390,7 @@ class Repeats(BaseModel):
     drop: list[str] = Field(default_factory=list)
 
 
-MAX_DROP_SHARE = 0.15  # never cut more than this share of an episode's lines as repeats
+MAX_DROP_SHARE = 0.1  # never cut more than this share of an episode's lines as repeats
 
 
 def drop_repeats(lines: list[ScriptLine], llm: LLM) -> tuple[list[ScriptLine], int]:
@@ -399,10 +402,11 @@ def drop_repeats(lines: list[ScriptLine], llm: LLM) -> tuple[list[ScriptLine], i
         return lines, 0
     listing = "\n".join(f"{x.line_id} {x.speaker.upper()}: {x.text}" for x in lines)
     prompt = (
-        "Here is a podcast script. List the ids of lines that only repeat or rephrase a point an "
-        "earlier line already made, or that only say a point goes beyond today's episode. Keep "
-        "the first time a point is made. Do not list a host question that the next line "
-        "answers, a short reaction, or the closing goodbye. If nothing repeats, return an empty list.\n"
+        "Here is a podcast script. List the ids of EXPERT lines that only repeat or rephrase a "
+        "point an earlier line already made, or that only say a point goes beyond today's "
+        "episode. Keep the first time a point is made. Never list a line that is the only "
+        "answer to a host question, a host line, or the closing goodbye. If nothing repeats, "
+        "return an empty list.\n"
         f"{listing}\n"
         'JSON shape: {"drop": [str]}'
     )
@@ -411,21 +415,23 @@ def drop_repeats(lines: list[ScriptLine], llm: LLM) -> tuple[list[ScriptLine], i
     drop: set[str] = set()
     for line_id in found.drop:
         i = pos.get(line_id)
-        if i is None or len(drop) >= MAX_DROP_SHARE * len(lines):
+        if i is None or len(drop) >= MAX_DROP_SHARE * len(lines) or lines[i].speaker != "expert":
             continue
-        nxt = lines[i + 1] if i + 1 < len(lines) else None
-        if (
-            lines[i].speaker == "host"
-            and lines[i].text.rstrip().endswith("?")
-            and nxt
-            and nxt.speaker == "expert"
-        ):
+        # Only a piece that continues an expert answer may go: the piece before it (skipping
+        # backchannels and lines already cut) must be the expert's too, so every host
+        # question keeps an answer and no host turns are left side by side.
+        k = i - 1
+        while k >= 0 and (lines[k].delivery == "backchannel" or lines[k].line_id in drop):
+            k -= 1
+        if k < 0 or lines[k].speaker != "expert" or lines[k].seg_id != lines[i].seg_id:
             continue
         drop.add(line_id)
+        if lines[i - 1].delivery == "backchannel":  # the listener's "mm-hm" went with it
+            drop.add(lines[i - 1].line_id)
     kept = [x for x in lines if x.line_id not in drop]
     for seg in dict.fromkeys(x.seg_id for x in kept):  # a cut line can strand an interruption
         fix_delivery([x for x in kept if x.seg_id == seg])
-    return kept, len(drop)
+    return kept, sum(x.speaker == "expert" for x in lines if x.line_id in drop)
 
 
 MAX_OPENER_WORDS = 7
@@ -464,6 +470,43 @@ def vary_openers(lines: list) -> int:
             continue
         seen.add(key)
     return removed
+
+
+HESITATIONS = ["uh,", "um,", "well,", "I mean,", "you know,"]
+
+
+def add_hesitations(lines: list, share: float = 0.4) -> int:
+    """Make sure enough expert lines sound thought out loud. If fewer than SHARE of them
+    hold a pause or filler, a filler goes after the first comma of a few more (or a '...'
+    after the first few words), picked by line id so the result repeats. No word of the
+    line changes, so no fact changes. Returns how many were added."""
+    experts = [x for x in lines if x.speaker == "expert" and x.delivery != "backchannel"]
+    have = sum(bool(SPONTANEOUS_RE.search(x.text)) for x in experts)
+    need = int(share * len(experts)) - have
+    added = 0
+    plain = [x for x in experts if not SPONTANEOUS_RE.search(x.text)]
+    for n, line in enumerate(plain):
+        if added >= need:
+            break
+        if n % 2:  # spread them out: every other plain line at most
+            continue
+        filler = HESITATIONS[zlib_hash(line.line_id) % len(HESITATIONS)]
+        head, comma, tail = line.text.partition(", ")
+        if comma and len(head.split()) <= 8:
+            line.text = f"{head}, {filler} {tail}"
+        else:
+            words = line.text.split()
+            if len(words) < 6:
+                continue
+            line.text = " ".join(words[:3]) + "... " + " ".join(words[3:])
+        added += 1
+    return added
+
+
+def zlib_hash(key: str) -> int:
+    import zlib
+
+    return zlib.crc32(key.encode())
 
 
 def _sentences(text: str) -> list[str]:
@@ -555,8 +598,8 @@ def revise(lines: list[ScriptLine], check: FactCheck, notes: dict[str, Note], ll
             _follow_up(lines, pos[req.line_id], before_text, llm)
     lines, _ = scrub_meta(lines, llm)
     kept = [x for x in lines if x.line_id not in drop]
-    kept, _ = drop_repeats(kept, llm)
     vary_openers(kept)
+    add_hesitations(kept)
     return kept
 
 

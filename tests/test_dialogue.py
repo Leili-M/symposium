@@ -300,20 +300,48 @@ def test_repeated_openers_are_taken_off_later_lines():
     assert lines[5].text == "Yeah, exactly."  # nothing would be left, so it stays
 
 
-def test_repeats_are_cut_but_not_questions_with_answers():
+def test_repeats_are_cut_only_inside_an_expert_answer():
     llm = LLM(Config.load(fake_llm=True))
     llm.fake = False
-    llm.json = lambda agent, prompt, **kw: writer.Repeats(drop=["L002", "L003", "L009"])
+    llm.json = lambda agent, prompt, **kw: writer.Repeats(drop=["L002", "L003", "L006"])
 
-    def ln(i, speaker, text):
-        return ScriptLine(line_id=f"L{i:03d}", seg_id="s1", speaker=speaker, text=text)
+    def ln(i, speaker, text, delivery="turn"):
+        return ScriptLine(line_id=f"L{i:03d}", seg_id="s1", speaker=speaker, text=text, delivery=delivery)
 
     lines = [
-        ln(1, "expert", "Black holes form when big stars collapse."),
-        ln(2, "host", "So how do they form?"),
-        ln(3, "expert", "Again, big stars collapse and form them."),
-        ln(4, "host", "And then what?"),
-        ln(5, "expert", "They grow by pulling in gas."),
-    ] + [ln(i, "host" if i % 2 else "expert", f"Line {i}.") for i in range(6, 21)]
+        ln(1, "host", "So how do black holes form?"),
+        ln(2, "expert", "Big stars collapse at the end of their lives."),  # the only answer: kept
+        ln(3, "host", "And then what?"),  # a host line: kept
+        ln(4, "expert", "The core falls in on itself."),
+        ln(5, "host", "Mm-hm.", "backchannel"),
+        ln(6, "expert", "So yes, the core of a big star collapses."),  # repeats L004: cut, with L005
+        ln(7, "host", "Wow."),
+    ] + [ln(i, "host" if i % 2 else "expert", f"Line {i}.") for i in range(8, 30)]
     out, n = writer.drop_repeats(lines, llm)
-    assert n == 2 and "L003" not in [x.line_id for x in out] and "L002" in [x.line_id for x in out]
+    ids = [x.line_id for x in out]
+    assert n == 1 and "L006" not in ids and "L005" not in ids
+    assert {"L002", "L003", "L004"} <= set(ids)
+
+
+def test_hesitations_are_added_when_too_few():
+    lines = [
+        ScriptLine(
+            line_id=f"L{i:03d}",
+            seg_id="s1",
+            speaker="expert",
+            text="Gravity, at that point, wins over every other force.",
+        )
+        for i in range(1, 11)
+    ]
+    added = writer.add_hesitations(lines)
+    assert added == 4
+    assert sum(bool(writer.SPONTANEOUS_RE.search(x.text)) for x in lines) == 4
+    assert all(
+        x.text.replace("uh, ", "")
+        .replace("um, ", "")
+        .replace("well, ", "")
+        .replace("I mean, ", "")
+        .replace("you know, ", "")
+        == "Gravity, at that point, wins over every other force."
+        for x in lines
+    )

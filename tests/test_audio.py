@@ -106,11 +106,14 @@ def test_dialogue_chunks_follow_segments_and_length():
         ln(2, "s1", "expert", 100),
         ln(3, "s1", "host", 100),
         ln(4, "s2", "expert", 5),
+        ln(5, "s3", "expert", 70),
     ]
     chunks = dt.make_chunks(lines, words_per_minute=160, max_seconds=60)  # 160 words per chunk
-    assert [c.lines for c in chunks] == [[0, 1], [2], [3]]
+    # s2 is a scrap, so it joins the chunk before it after a longer break
+    assert [c.lines for c in chunks] == [[0, 1], [2, 3], [4]]
     assert chunks[0].text.startswith("[S1] word") and "[S2] word" in chunks[0].text
-    # the expert opens s2, so that chunk gets a host lead-in that is cut out later
+    assert '<break time="0.8s"/> [S2] word' in chunks[1].text
+    # the expert opens s3, so that chunk gets a host lead-in that is cut out later
     assert chunks[2].text.startswith("[S1] Mm-hmm. [S2] word") and chunks[2].lead_in == 1
     assert all(c.text.startswith("[S1]") for c in chunks)
 

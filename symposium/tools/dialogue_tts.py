@@ -39,8 +39,9 @@ TAG = {"host": "[S1]", "expert": "[S2]"}
 # A '...' inside a line becomes a short silent break, which Dia2 honours; it is not a word,
 # so it does not shift the word count used for line times.
 BREAK = '<break time="0.3s"/>'
+SEGMENT_BREAK = '<break time="0.8s"/>'  # between two segments that share a chunk
 LEAD_IN = "Mm-hmm."
-MIN_CHUNK_WORDS = 20  # a smaller piece joins the chunk before it in the same segment
+MIN_CHUNK_WORDS = 60  # a smaller piece (under ~25 s) joins the chunk before it
 MERGE_SLACK = 1.3  # ...if the two together stay within 1.3x the chunk length (Dia2 allows 120 s)
 PAUSE_RE = re.compile(r"(\.\.\.|…)\s+(?=\S)")
 
@@ -110,7 +111,7 @@ def make_chunks(lines: list[ScriptLine], words_per_minute: int, max_seconds: flo
     merged: list[list[int]] = []
     for g in groups:  # a scrap of a few words is not worth its own Dia2 call
         small = sum(sizes[j] for j in g) < MIN_CHUNK_WORDS
-        if merged and small and lines[g[0]].seg_id == lines[merged[-1][0]].seg_id:
+        if merged and small:
             if sum(sizes[j] for j in merged[-1] + g) <= MERGE_SLACK * limit:
                 merged[-1] += g
                 continue
@@ -128,9 +129,12 @@ def make_chunks(lines: list[ScriptLine], words_per_minute: int, max_seconds: flo
 
 def chunk_text(lines: list[ScriptLine]) -> str:
     """'[S1] ... [S2] ...' with a tag only where the speaker changes."""
-    parts, last = [], None
+    parts, last, seg = [], None, None
     for line in lines:
         text = PAUSE_RE.sub(lambda m: f"{m.group(0).strip()} {BREAK} ", line.text.strip()).strip()
+        if seg is not None and line.seg_id != seg:
+            parts.append(SEGMENT_BREAK)
+        seg = line.seg_id
         parts.append(text if line.speaker == last else f"{TAG[line.speaker]} {text}")
         last = line.speaker
     return " ".join(parts)
